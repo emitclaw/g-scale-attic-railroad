@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>1900 Attic G-Scale Railroad &amp; Marceline Roundhouse — 3D Walkthrough</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --panel: rgba(17, 24, 35, 0.88);
+      --panel-solid: #141c28;
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f3f6fb;
+      --muted: #9fb0c7;
+      --accent: #f0b44c;
+      --accent-strong: #ffca6b;
+      --teal: #4fd1c5;
+      --danger: #f56565;
+      --target-size: 28px;
+      color-scheme: dark;
+    }
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      block-size: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-wrap: break-word;
+    }
+    h1, h2, h3 { text-wrap: balance; margin: 0; }
+    p, li { text-wrap: pretty; }
+    :where(a, code) { overflow-wrap: anywhere; }
+    :where(button, select, input:not([type="checkbox"], [type="radio"]), label:has(input[type="checkbox"])) {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem 1rem;
+      padding: max(0.65rem, env(safe-area-inset-top, 0px))
+               max(0.9rem, env(safe-area-inset-right, 0px))
+               0.65rem
+               max(0.9rem, env(safe-area-inset-left, 0px));
+      background: linear-gradient(180deg, rgba(10, 15, 23, 0.92) 0%, rgba(10, 15, 23, 0.65) 80%, transparent 100%);
+      pointer-events: none;
+    }
+    .top-bar > * { pointer-events: auto; min-inline-size: 0; }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+    .brand h1 {
+      font-size: clamp(0.98rem, 1.8vw, 1.22rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #fff;
+    }
+    .brand .sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+    }
+    button, select {
+      appearance: none;
+      background: rgba(27, 37, 54, 0.9);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.38rem 0.72rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover, select:hover {
+      background: rgba(45, 60, 86, 0.95);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    button[aria-pressed="true"], button.active {
+      background: rgba(240, 180, 76, 0.2);
+      border-color: var(--accent);
+      color: var(--accent-strong);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #16181d;
+      border-color: var(--accent-strong);
+    }
+    button.primary:hover {
+      background: var(--accent-strong);
+    }
+
+    /* Floating Side Controls & Bottom Bar */
+    .bottom-bar {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem 1rem;
+      padding: 0.65rem
+               max(0.9rem, env(safe-area-inset-right, 0px))
+               max(0.7rem, env(safe-area-inset-bottom, 0px))
+               max(0.9rem, env(safe-area-inset-left, 0px));
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border-block-start: 1px solid var(--border);
+    }
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem 0.65rem;
+    }
+    .chip-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      color: var(--text);
+      cursor: pointer;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+    }
+    .chip-label input { accent-color: var(--accent); }
+    .speed-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .speed-wrap input[type="range"] {
+      inline-size: 88px;
+      accent-color: var(--accent);
+    }
+
+    /* Toast / Walk instructions */
+    #hud-hint {
+      position: fixed;
+      inset-block-start: 4.3rem;
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      background: rgba(15, 22, 34, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.35rem 0.9rem;
+      font-size: 0.78rem;
+      color: var(--accent-strong);
+      pointer-events: none;
+      text-align: center;
+      max-inline-size: 92vw;
+    }
+
+    /* 3D Labels overlay */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .tag-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(13, 19, 29, 0.88);
+      border: 1px solid rgba(240, 180, 76, 0.55);
+      color: #fff;
+      padding: 0.2rem 0.48rem;
+      border-radius: 6px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .tag-3d small {
+      color: var(--accent-strong);
+      font-weight: 500;
+      margin-inline-start: 0.25rem;
+    }
+
+    /* Slide-over Specs & BOM Modal / Drawer */
+    dialog#specs-drawer {
+      margin: 0 0 0 auto;
+      inline-size: min(700px, 96vw);
+      max-inline-size: 100%;
+      block-size: 100dvh;
+      max-block-size: 100dvh;
+      background: var(--panel-solid);
+      color: var(--text);
+      border: none;
+      border-inline-start: 1px solid var(--border);
+      padding: 0;
+    }
+    dialog#specs-drawer::backdrop {
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(3px);
+    }
+    .drawer-inner {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      padding: max(1rem, env(safe-area-inset-top, 0px)) 1.15rem max(1.2rem, env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+      gap: 1.1rem;
+    }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block-end: 0.7rem;
+      border-block-end: 1px solid var(--border);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 0.65rem;
+    }
+    .kpi {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.8rem;
+    }
+    .kpi .val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--accent-strong);
+    }
+    .kpi .lbl {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-block-start: 0.15rem;
+    }
+
+    /* Responsive table per modern-web-guidance */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 0.52rem 0.7rem;
+      text-align: start;
+      border-block-end: 1px solid rgba(255,255,255,0.07);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #1d283a;
+      color: var(--accent-strong);
+    }
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--panel-solid);
+      font-weight: 600;
+    }
+    @container (width < 500px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr { border-block-end: 2px solid var(--border); padding-block: 0.25rem; }
+      tbody th { position: static; background: rgba(240,180,76,0.1); color: var(--accent-strong); }
+      td:nth-child(2)::before { content: "Qty / Spec: "; color: var(--muted); font-weight: 600; }
+      td:nth-child(3)::before { content: "Length / Notes: "; color: var(--muted); font-weight: 600; }
+      td:nth-child(4)::before { content: "Print / Material: "; color: var(--muted); font-weight: 600; }
+    }
+
+    .hist-card {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+    }
+    .hist-card img {
+      max-inline-size: 100%;
+      block-size: auto;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* Mobile walk D-pad (only visible in Walk mode on touch/mobile or small screens) */
+    #walk-pad {
+      position: fixed;
+      inset-block-end: 5.5rem;
+      inset-inline-start: 1rem;
+      z-index: 11;
+      display: none;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 4px;
+    }
+    #walk-pad.visible { display: grid; }
+    #walk-pad button { padding: 0; font-size: 1rem; text-align: center; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer" aria-hidden="true"></div>
+  <div id="hud-hint">Drag to orbit • Scroll/pinch to zoom • Right-drag to pan • Switch views above</div>
+
+  <div id="walk-pad" aria-label="Walking controls">
+    <span></span>
+    <button type="button" data-move="fwd" aria-label="Walk forward">▲</button>
+    <span></span>
+    <button type="button" data-move="left" aria-label="Step left">◀</button>
+    <button type="button" data-move="back" aria-label="Walk backward">▼</button>
+    <button type="button" data-move="right" aria-label="Step right">▶</button>
+  </div>
+
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>1900 Attic G-Scale Railroad &amp; Marceline Roundhouse</h1>
+        <div class="sub">30′ × 14′ Finished Attic • 18″ &amp; 36″ Hollow-Core Doors • 3D-Printed 45 mm Track</div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Camera modes and views">
+        <button type="button" id="mode-orbit" aria-pressed="true">3D Orbit</button>
+        <button type="button" id="mode-walk" aria-pressed="false">First-Person Walk</button>
+        <button type="button" id="mode-cab" aria-pressed="false">Train Cab Ride</button>
+        <button type="button" id="mode-360-stairs" aria-pressed="false">Real 360° (Stairs)</button>
+        <button type="button" id="mode-360-center" aria-pressed="false">Real 360° (Center)</button>
+
+        <select id="preset-select" aria-label="Jump to viewpoint">
+          <option value="">Jump to Spot…</option>
+          <option value="overview">Full Attic Overview</option>
+          <option value="roundhouse">1906 Marceline Roundhouse &amp; Turntable</option>
+          <option value="wye">West Window Wye &amp; Banister Bridge</option>
+          <option value="bathroom">Inside Bathroom Tunnel (Sink &amp; Toilet)</option>
+          <option value="siding">North Passing Siding &amp; Depot</option>
+          <option value="carbarn">SE Car Barn Spurs</option>
+          <option value="bracket">Chair-Rail &amp; 45° Baseboard Bracket</option>
+        </select>
+
+        <button type="button" class="primary" id="open-specs">Track &amp; Lumber BOM</button>
+      </div>
+    </header>
+
+    <div></div>
+
+    <footer class="bottom-bar" id="controls-3d">
+      <div class="control-group">
+        <div class="speed-wrap">
+          <label for="train-speed">Big Hauler Speed</label>
+          <input type="range" id="train-speed" min="0" max="1.8" step="0.05" value="0.75">
+        </div>
+        <button type="button" id="btn-turntable" aria-pressed="false">Spin 32″ Turntable</button>
+        <button type="button" id="btn-attic-bridge" aria-pressed="false">Lift Out Attic Bridge</button>
+        <button type="button" id="btn-roll-island" aria-pressed="false">Unlatch &amp; Roll Island</button>
+      </div>
+
+      <div class="control-group">
+        <label class="chip-label"><input type="checkbox" id="tog-xray" checked> X-Ray Closet/Bath Walls</label>
+        <label class="chip-label"><input type="checkbox" id="tog-ceiling"> Show 8′ Vaulted Ceiling</label>
+        <label class="chip-label"><input type="checkbox" id="tog-labels" checked> Door &amp; Zone Labels</label>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="specs-drawer" aria-labelledby="drawer-title">
+    <div class="drawer-inner">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawer-title">Master Track, PLA &amp; Benchwork Plan</h2>
+          <div style="font-size:0.8rem;color:var(--muted);">Calculated directly from your SCARM 1px=1mm room plan &amp; Bambu P1S STL library</div>
+        </div>
+        <button type="button" id="close-specs" aria-label="Close plan drawer">✕ Close</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="val">133.7 ft</div><div class="lbl">Total 3D-Printed Track (215 pcs)</div></div>
+        <div class="kpi"><div class="val">8.42 kg</div><div class="lbl">Total PLA (6 Brown, 4 Black, 1 Silver)</div></div>
+        <div class="kpi"><div class="val">10 + 1</div><div class="lbl">18″×80″ Doors + One 36″×80″ Island</div></div>
+        <div class="kpi"><div class="val">16 Braces</div><div class="lbl">1×3 Chair-Rail + 45° Baseboard Struts</div></div>
+      </div>
+
+      <h3>1. 3D-Printed G-Scale Track Bill of Materials (45 mm Gauge)</h3>
+      <div tabindex="0" role="region" aria-label="3D-printed track bill of materials" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>STL Track Piece</th>
+              <th>Qty</th>
+              <th>Coverage / Where Used</th>
+              <th>PLA &amp; P1S Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>Straight 20cm.stl</th><td>156</td><td>102.4 ft — Mainlines, 12′ siding, bridges, turntable &amp; 3 stalls</td><td>6,199 g • 234.8 h</td></tr>
+            <tr><th>Straight 10cm.stl</th><td>9</td><td>3.0 ft — East/West windows, lift-out bridge, Wye, 3 stalls</td><td>194 g • 7.4 h</td></tr>
+            <tr><th>Straight 8cm.stl</th><td>2</td><td>0.5 ft — East &amp; West window wall closures</td><td>36 g • 1.4 h</td></tr>
+            <tr><th>Straight 6cm.stl</th><td>3</td><td>0.6 ft — North/SE mainlines &amp; 37.8″ lift-out bridge</td><td>42 g • 1.7 h</td></tr>
+            <tr><th>Straight 4cm.stl</th><td>6</td><td>0.8 ft — North siding, SW wall, banister bridge, 3 stalls</td><td>62 g • 2.5 h</td></tr>
+            <tr><th>Straight 2cm.stl</th><td>1</td><td>0.1 ft — Wye south leg exact trim</td><td>7 g • 0.3 h</td></tr>
+            <tr><th>Curved 600mm-20deg.stl</th><td>22</td><td>24.3″ centerline R — Four 90° corners (16), Wye (4), Siding (2)</td><td>942 g • 35.6 h</td></tr>
+            <tr><th>Curved 600mm-10deg.stl</th><td>7</td><td>Generated filler STL so 4×20° + 1×10° = 90° corners &amp; 30° eases</td><td>160 g • 6.2 h</td></tr>
+            <tr><th>Curved 480mm-30deg.stl</th><td>2</td><td>17.8″ centerline R — Car Barn parallel yard S-curves</td><td>94 g • 3.6 h</td></tr>
+            <tr><th>Switch - Right</th><td>4</td><td>300 mm 30° — North siding W, Wye S, Car Barn #1 &amp; #2</td><td>392 g • 15.4 h</td></tr>
+            <tr><th>Switch - Left</th><td>3</td><td>300 mm 30° — North siding E, Wye N &amp; Wye Stem</td><td>294 g • 11.6 h</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>2. Doors, Chair-Rail &amp; 1900 Lath-and-Plaster Mounting List</h3>
+      <div tabindex="0" role="region" aria-label="Benchwork and lumber shopping list" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Material</th>
+              <th>Qty</th>
+              <th>Dimensions &amp; Cut Plan</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>18″ × 80″ Hollow-Core Doors</th><td>10</td><td>5 uncut (80″); cut 5 to 74.1″, 70.6″, 65.8″, 58.9″, and 25.7″+34.2″</td><td>Perimeter 18″ shelving + Wye throat (zero wasted doors)</td></tr>
+            <tr><th>36″ × 80″ Hollow-Core Door</th><td>1</td><td>Uncut 36″ × 80″ slab at 35″ height</td><td>Rolling Center Island (32″ turntable + 3-stall roundhouse)</td></tr>
+            <tr><th>Rolling Caster Cabinets</th><td>2</td><td>~32″–33.5″ tall locking-wheel cabinets (~24″ W each)</td><td>Supports ends of 36″×80″ island with ~32″ open bay between</td></tr>
+            <tr><th>1×8 × 8′ Pine Boards</th><td>3</td><td>7.25″ actual width</td><td>Narrow single-track ledges inside closets &amp; bathroom + bridges</td></tr>
+            <tr><th>1×3 × 8′ Pine Boards</th><td>15</td><td>8 boards = 59.5′ chair-rail ledger; 7 boards = 16 brackets + island rails</td><td>Spreads load across plaster; ~32 magnet-found stud screws total</td></tr>
+            <tr><th>2×2 × 8′ Pine Boards</th><td>4</td><td>Cut into sixteen 24″ struts mitered at 45°</td><td>Angled legs from door front edge to wall strip above 8″ baseboard</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="hist-card">
+        <h3>3. 1906 Marceline Santa Fe Roundhouse &amp; 32″ Turntable (G-Scale)</h3>
+        <img src="./assets/marceline_1906.jpg" alt="1906 Santa Fe Engine 1810 on the Marceline Missouri roundhouse turntable">
+        <p style="margin:0;font-size:0.81rem;color:var(--muted);">
+          Scaled for your ~30″ <strong>Bachmann Big Hauler 4-6-0 + tender</strong>: the historic 85–90 ft hand-pushed "Armstrong" plate-girder turntable becomes a <strong>32″ (813 mm) rotating bridge</strong>, feeding a <strong>3-stall (12.5°/stall) clerestory slice</strong> of Marceline's 20-stall roundhouse (33.9″ stall depth, 34.9″ rear arc width—fitting right onto your single <strong>36″ × 80″</strong> hollow-core island door!).
+        </p>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. EXACT ROOM & BENCHWORK CONSTANTS (1 unit = 1 meter, matching mm solver)
+    // =========================================================================
+    const W = 9.144;        // 30' 0" (West x=0 to East x=9.144)
+    const D = 4.267;        // 14' 0" (North z=0 to South z=4.267)
+    const H_PEAK = 2.438;   // 8' 0" vaulted ceiling peak
+    const H_SPRING = 1.72;  // 5' 8" vertical wall height before barrel-vault cove
+    const Y_SHELF = 0.889;  // 35.0" top of hollow-core doors
+    const DOOR_T = 0.035;   // 1-3/8" hollow-core slab thickness
+    const Y_RAIL = Y_SHELF + 0.0135; // +13.5mm 3D-printed track height
+
+    const container = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // Main 3D Scene & Real 360 Photo Scene
+    const scene3D = new THREE.Scene();
+    scene3D.background = new THREE.Color(0x121924);
+
+    const scene360 = new THREE.Scene();
+    const sphere360Geo = new THREE.SphereGeometry(25, 64, 40);
+    sphere360Geo.scale(-1, 1, 1);
+    const sphere360Mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const sphere360 = new THREE.Mesh(sphere360Geo, sphere360Mat);
+    scene360.add(sphere360);
+    const texLoader = new THREE.TextureLoader();
+    const panoTextures = {};
+    function loadPano(key, url) {
+      if (!panoTextures[key]) {
+        const t = texLoader.load(url);
+        t.colorSpace = THREE.SRGBColorSpace;
+        panoTextures[key] = t;
+      }
+      return panoTextures[key];
+    }
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.04, 80);
+    camera.position.set(4.57, 3.6, 7.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(4.57, 0.9, 2.13);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxDistance = 16;
+    controls.minDistance = 0.15;
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (Oak Hardwood, Hollow-Core Masonite, Brick)
+    // =========================================================================
+    function makeOakTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#9e622b';
+      ctx.fillRect(0, 0, 512, 512);
+      const planks = 16;
+      const ph = 512 / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = (i * 37) % 26 - 13;
+        ctx.fillStyle = `rgb(${158 + shade}, ${96 + Math.round(shade*0.7)}, ${42 + Math.round(shade*0.4)})`;
+        ctx.fillRect(0, i * ph, 512, ph - 1.5);
+        ctx.fillStyle = 'rgba(55, 28, 8, 0.45)';
+        ctx.fillRect(0, (i + 1) * ph - 1.5, 512, 1.5);
+        const jointX = ((i * 173) % 420) + 40;
+        ctx.fillRect(jointX, i * ph, 2, ph);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 2.5);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBrickTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b3e2f';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#cbbba8';
+      ctx.lineWidth = 2;
+      for (let row = 0; row < 16; row++) {
+        const y = row * 16;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+        const off = (row % 2) * 16;
+        for (let col = 0; col < 9; col++) {
+          ctx.beginPath(); ctx.moveTo(off + col * 32, y); ctx.lineTo(off + col * 32, y + 16); ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const mats = {
+      oak: new THREE.MeshStandardMaterial({ map: makeOakTexture(), roughness: 0.42, metalness: 0.05 }),
+      plaster: new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.88, side: THREE.DoubleSide }),
+      plasterCeiling: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9, side: THREE.DoubleSide }),
+      xrayWall: new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.75, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }),
+      baseboard: new THREE.MeshStandardMaterial({ color: 0xfdfcf9, roughness: 0.5 }),
+      floralBorder: new THREE.MeshStandardMaterial({ color: 0xd9cdb8, roughness: 0.8 }),
+      hollowDoor: new THREE.MeshStandardMaterial({ color: 0xe5d3b3, roughness: 0.58 }),
+      hollowEdge: new THREE.MeshStandardMaterial({ color: 0xc4a478, roughness: 0.7 }),
+      pineCleat: new THREE.MeshStandardMaterial({ color: 0xd8b17a, roughness: 0.65 }),
+      pineStrut: new THREE.MeshStandardMaterial({ color: 0xc99c61, roughness: 0.65 }),
+      ledgePine: new THREE.MeshStandardMaterial({ color: 0xd4ad76, roughness: 0.62 }),
+      tieBrown: new THREE.MeshStandardMaterial({ color: 0x6f5034, roughness: 0.78 }),
+      railBlack: new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.55, metalness: 0.25 }),
+      railSilver: new THREE.MeshStandardMaterial({ color: 0xc8cdd3, roughness: 0.25, metalness: 0.82 }),
+      curtainRed: new THREE.MeshStandardMaterial({ color: 0x9e2b33, roughness: 0.8, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+      windowGlow: new THREE.MeshBasicMaterial({ color: 0xfff8e6 }),
+      cabinetDark: new THREE.MeshStandardMaterial({ color: 0x2a3342, roughness: 0.45, metalness: 0.35 }),
+      brick: new THREE.MeshStandardMaterial({ map: makeBrickTexture(), roughness: 0.85 }),
+      porcelain: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.05 }),
+      steelGirder: new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.5, metalness: 0.6 }),
+      feltPad: new THREE.MeshStandardMaterial({ color: 0x2f5e41, roughness: 0.95 }),
+    };
+
+    // =========================================================================
+    // 3. LIGHTING
+    // =========================================================================
+    scene3D.add(new THREE.HemisphereLight(0xfff7e8, 0x6b533b, 0.85));
+    const sunWest = new THREE.DirectionalLight(0xfff0d4, 1.25);
+    sunWest.position.set(-2.5, 3.5, 2.13);
+    sunWest.castShadow = true;
+    sunWest.shadow.mapSize.set(2048, 2048);
+    sunWest.shadow.camera.left = -6; sunWest.shadow.camera.right = 10;
+    sunWest.shadow.camera.top = 5; sunWest.shadow.camera.bottom = -5;
+    scene3D.add(sunWest);
+
+    const ceilWarm1 = new THREE.PointLight(0xffe6bd, 2.2, 10, 1.4);
+    ceilWarm1.position.set(2.5, 2.15, 2.13);
+    scene3D.add(ceilWarm1);
+
+    const ceilWarm2 = new THREE.PointLight(0xffe6bd, 2.4, 11, 1.4);
+    ceilWarm2.position.set(6.2, 2.15, 2.13);
+    scene3D.add(ceilWarm2);
+
+    const bathLight = new THREE.PointLight(0xfff6e5, 1.2, 4, 1.5);
+    bathLight.position.set(8.0, 2.0, 0.56);
+    scene3D.add(bathLight);
+
+    // =========================================================================
+    // 4. ATTIC ARCHITECTURE (30'x14' Room, Cove Ceiling, Windows, Stairwell, Closets, Bathroom)
+    // =========================================================================
+    function addBox(parent, w, h, d, x, y, z, mat, cast = true, receive = true) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = receive;
+      parent.add(m);
+      return m;
+    }
+
+    const roomGroup = new THREE.Group();
+    scene3D.add(roomGroup);
+
+    // Oak Floor with stairwell cutout (x=1.453..3.299, z=0.919..3.342)
+    addBox(roomGroup, 1.453, 0.04, D, 1.453/2, -0.02, D/2, mats.oak, false, true);
+    addBox(roomGroup, W - 3.299, 0.04, D, 3.299 + (W - 3.299)/2, -0.02, D/2, mats.oak, false, true);
+    addBox(roomGroup, 3.299 - 1.453, 0.04, 0.919, (1.453 + 3.299)/2, -0.02, 0.919/2, mats.oak, false, true);
+    addBox(roomGroup, 3.299 - 1.453, 0.04, D - 3.342, (1.453 + 3.299)/2, -0.02, 3.342 + (D - 3.342)/2, mats.oak, false, true);
+
+    // Floor HVAC register vent (seen in 360 photo!)
+    addBox(roomGroup, 0.30, 0.005, 0.16, 4.9, 0.002, 3.35, mats.steelGirder, false, true);
+
+    // Outer Walls (North z=0, South z=D, West x=0, East x=W) up to H_SPRING
+    addBox(roomGroup, W, H_SPRING, 0.08, W/2, H_SPRING/2, -0.04, mats.plaster, false, true);
+    // South wall with cutout for Unfinished Attic Door (x=4.52..5.38, y=0..1.98)
+    addBox(roomGroup, 4.52, H_SPRING, 0.08, 4.52/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
+    addBox(roomGroup, W - 5.38, H_SPRING, 0.08, 5.38 + (W - 5.38)/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
+    // Unfinished attic dark recess & swinging white/wood attic door
+    addBox(roomGroup, 0.86, 1.92, 0.7, 4.95, 0.96, D + 0.39, new THREE.MeshStandardMaterial({ color: 0x1b1612, side: THREE.BackSide }), false, false);
+    const atticDoorPivot = new THREE.Group();
+    atticDoorPivot.position.set(4.53, 0, D + 0.01);
+    roomGroup.add(atticDoorPivot);
+    const atticDoorSlab = addBox(atticDoorPivot, 0.84, 1.90, 0.035, 0.42, 0.95, 0, mats.baseboard);
+    // Doorknob at y=0.83m (32.7" — right below our 35" shelf!)
+    addBox(atticDoorPivot, 0.03, 0.03, 0.08, 0.77, 0.83, -0.03, mats.steelGirder);
+
+    // West & East End Walls (full height gabled/vaulted profile)
+    function makeVaultProfileShape() {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(0, H_SPRING);
+      sh.quadraticCurveTo(0.35, H_PEAK, 1.25, H_PEAK);
+      sh.lineTo(D - 1.25, H_PEAK);
+      sh.quadraticCurveTo(D - 0.35, H_PEAK, D, H_SPRING);
+      sh.lineTo(D, 0);
+      sh.closePath();
+      return sh;
+    }
+    const endShape = makeVaultProfileShape();
+    const westWallMesh = new THREE.Mesh(new THREE.ShapeGeometry(endShape), mats.plaster);
+    westWallMesh.rotation.y = -Math.PI / 2;
+    westWallMesh.position.set(0, 0, 0);
+    // Wait: rotation.y = -PI/2 maps local +X -> +Z! Let's check: local (x_s, y_s, 0) rotated -90 deg around Y:
+    // x_world = -0 = 0, z_world = +x_s (0..D)! Exact!
+    roomGroup.add(westWallMesh);
+
+    const eastWallMesh = new THREE.Mesh(new THREE.ShapeGeometry(endShape), mats.plaster);
+    eastWallMesh.rotation.y = Math.PI / 2;
+    eastWallMesh.position.set(W, 0, D);
+    // local +X rotated +90 deg around Y -> -Z, so starting at z=D goes to z=0!
+    roomGroup.add(eastWallMesh);
+
+    // Toggleable 8-ft Barrel-Vaulted Plaster Ceiling + Spinning 5-Blade Ceiling Fan
+    const ceilingGroup = new THREE.Group();
+    ceilingGroup.visible = false; // Default off in Orbit mode so user can look down in, auto-on in Walk/Cab mode!
+    scene3D.add(ceilingGroup);
+
+    const covePts = [];
+    const N_COVE = 24;
+    for (let i = 0; i <= N_COVE; i++) {
+      const t = i / N_COVE;
+      let z, y;
+      if (t < 0.3) {
+        const u = t / 0.3;
+        z = u * 1.25;
+        y = H_SPRING + (H_PEAK - H_SPRING) * Math.sin(u * Math.PI * 0.5);
+      } else if (t <= 0.7) {
+        z = 1.25 + ((t - 0.3) / 0.4) * (D - 2.5);
+        y = H_PEAK;
+      } else {
+        const u = (t - 0.7) / 0.3;
+        z = (D - 1.25) + u * 1.25;
+        y = H_SPRING + (H_PEAK - H_SPRING) * Math.cos(u * Math.PI * 0.5);
+      }
+      covePts.push(new THREE.Vector3(0, y, z));
+    }
+    const ceilGeo = new THREE.BufferGeometry();
+    const cVerts = [], cIdx = [];
+    for (let i = 0; i < covePts.length; i++) {
+      cVerts.push(0, covePts[i].y, covePts[i].z);
+      cVerts.push(W, covePts[i].y, covePts[i].z);
+    }
+    for (let i = 0; i < covePts.length - 1; i++) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      cIdx.push(a, b, c, b, d, c);
+    }
+    ceilGeo.setAttribute('position', new THREE.Float32BufferAttribute(cVerts, 3));
+    ceilGeo.setIndex(cIdx);
+    ceilGeo.computeVertexNormals();
+    ceilingGroup.add(new THREE.Mesh(ceilGeo, mats.plasterCeiling));
+
+    // 5-Blade Ceiling Fan (from 360 photo!)
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(5.3, H_PEAK - 0.18, D / 2);
+    ceilingGroup.add(fanGroup);
+    const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xb5945b, metalness: 0.7, roughness: 0.3 }));
+    fanGroup.add(fanHub);
+    for (let b = 0; b < 5; b++) {
+      const bladeWrap = new THREE.Group();
+      bladeWrap.rotation.y = (b * Math.PI * 2) / 5;
+      addBox(bladeWrap, 0.52, 0.012, 0.12, 0.34, 0, 0, mats.tieBrown);
+      fanGroup.add(bladeWrap);
+    }
+
+    // Floral wallpaper border at H_SPRING (seen in 360 photos!)
+    addBox(roomGroup, W, 0.11, 0.01, W/2, H_SPRING - 0.06, 0.006, mats.floralBorder, false, false);
+    addBox(roomGroup, 4.52, 0.11, 0.01, 4.52/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
+    addBox(roomGroup, W - 5.38, 0.11, 0.01, 5.38 + (W - 5.38)/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
+
+    // Tall 1900 White Wood Baseboards (8" = 0.203m tall) around main room walls
+    addBox(roomGroup, 5.858, 0.203, 0.022, 0.952 + 5.858/2, 0.1015, 0.011, mats.baseboard);
+    addBox(roomGroup, 3.57, 0.203, 0.022, 0.952 + 3.57/2, 0.1015, D - 0.011, mats.baseboard);
+    addBox(roomGroup, W - 5.38, 0.203, 0.022, 5.38 + (W - 5.38)/2, 0.1015, D - 0.011, mats.baseboard);
+    addBox(roomGroup, 0.022, 0.203, 3.142, W - 0.011, 0.1015, 1.125 + 3.142/2, mats.baseboard);
+    addBox(roomGroup, 0.022, 0.203, 1.883, 0.011, 0.1015, 1.189 + 1.883/2, mats.baseboard);
+
+    // West & East Red-Curtained Windows
+    function addWindowWithCurtains(x, zCenter, facingX) {
+      const wg = new THREE.Group();
+      wg.position.set(x, 1.32, zCenter);
+      addBox(wg, 0.03, 0.95, 1.12, 0, 0, 0, mats.windowGlow, false, false);
+      addBox(wg, 0.05, 1.02, 0.06, 0, 0, -0.58, mats.baseboard);
+      addBox(wg, 0.05, 1.02, 0.06, 0, 0, 0.58, mats.baseboard);
+      addBox(wg, 0.05, 0.06, 1.22, 0, 0.50, 0, mats.baseboard);
+      addBox(wg, 0.05, 0.06, 1.22, 0, -0.50, 0, mats.baseboard);
+      // Red curtains
+      addBox(wg, 0.06, 0.98, 0.26, facingX * 0.03, 0, -0.44, mats.curtainRed);
+      addBox(wg, 0.06, 0.98, 0.26, facingX * 0.03, 0, 0.44, mats.curtainRed);
+      addBox(wg, 0.06, 0.18, 1.16, facingX * 0.03, 0.42, 0, mats.curtainRed);
+      roomGroup.add(wg);
+    }
+    addWindowWithCurtains(0.02, 2.13, 1);
+    addWindowWithCurtains(W - 0.02, 2.65, -1);
+
+    // Stairwell Opening & White Historic Wooden Banisters (x=1.453..3.299, z=0.919..3.342)
+    const stairGroup = new THREE.Group();
+    roomGroup.add(stairGroup);
+    // Stairwell pit walls & descending wooden steps (heading down East -> West)
+    addBox(stairGroup, 1.846, 1.3, 0.04, (1.453+3.299)/2, -0.65, 0.919, mats.plaster, false, true);
+    addBox(stairGroup, 1.846, 1.3, 0.04, (1.453+3.299)/2, -0.65, 3.342, mats.plaster, false, true);
+    addBox(stairGroup, 0.04, 1.3, 2.423, 1.453, -0.65, (0.919+3.342)/2, mats.plaster, false, true);
+    for (let s = 0; s < 7; s++) {
+      addBox(stairGroup, 0.25, 0.035, 1.05, 3.16 - s * 0.25, -0.18 * (s + 1), 2.13, mats.oak);
+    }
+    // White wooden banister railings (top rail at y = 0.855m = 33.7" so our 35" bridge clears cleanly!)
+    const R_H = 0.855;
+    function buildRailing(x1, z1, x2, z2) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const ang = Math.atan2(x2 - x1, z2 - z1);
+      const rg = new THREE.Group();
+      rg.position.set((x1 + x2)/2, 0, (z1 + z2)/2);
+      rg.rotation.y = ang;
+      addBox(rg, 0.075, 0.055, len, 0, R_H - 0.027, 0, mats.baseboard);
+      addBox(rg, 0.055, 0.045, len, 0, 0.07, 0, mats.baseboard);
+      const count = Math.floor(len / 0.12);
+      for (let i = 1; i < count; i++) {
+        const bz = -len/2 + (i * len) / count;
+        addBox(rg, 0.03, R_H - 0.11, 0.03, 0, (R_H + 0.05)/2, bz, mats.baseboard);
+      }
+      stairGroup.add(rg);
+    }
+    // West head-railing, North & South railings + 4 corner newel posts
+    buildRailing(1.48, 0.94, 1.48, 3.32);
+    buildRailing(1.48, 0.94, 3.28, 0.94);
+    buildRailing(1.48, 3.32, 3.28, 3.32);
+    // Partial return posts at stair entry (leaving center entry open at East side x=3.299)
+    buildRailing(3.28, 0.94, 3.28, 1.55);
+    buildRailing(3.28, 2.71, 3.28, 3.32);
+    for (const [nx, nz] of [[1.48,0.94],[1.48,3.32],[3.28,0.94],[3.28,3.32],[3.28,1.55],[3.28,2.71]]) {
+      addBox(stairGroup, 0.105, R_H + 0.06, 0.105, nx, (R_H + 0.06)/2, nz, mats.baseboard);
+    }
+
+    // =========================================================================
+    // 5. THIN-WALL CLOSETS & NE BATHROOM WITH ARCHED MOUSEHOLE TUNNEL PORTALS!
+    // =========================================================================
+    const interiorWallsGroup = new THREE.Group();
+    scene3D.add(interiorWallsGroup);
+
+    // Build a vertical wall along X or Z with a clean rectangular/arched portal cutout [pCenter - pW/2 .. pCenter + pW/2, y = Y_SHELF .. Y_SHELF + pH]
+    function buildPortalWall(len, wallH, portalOffset, axis, worldX, worldZ) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(len, 0);
+      sh.lineTo(len, wallH);
+      sh.lineTo(0, wallH);
+      sh.closePath();
+
+      // Mousehole portal cutout: 6.7" wide (0.17m) x 9.8" tall (0.25m) arched top!
+      const pw = 0.095; // half-width = 95mm (190mm = 7.5" wide)
+      const y0 = Y_SHELF - 0.002;
+      const yArch = Y_SHELF + 0.175;
+      const hole = new THREE.Path();
+      hole.moveTo(portalOffset - pw, y0);
+      hole.lineTo(portalOffset + pw, y0);
+      hole.lineTo(portalOffset + pw, yArch);
+      hole.absarc(portalOffset, yArch, pw, 0, Math.PI, false);
+      hole.lineTo(portalOffset - pw, y0);
+      sh.holes.push(hole);
+
+      const extrude = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false });
+      const mesh = new THREE.Mesh(extrude, mats.xrayWall);
+      if (axis === 'z') {
+        // Wall runs along +Z from worldZ to worldZ + len at x = worldX
+        mesh.rotation.y = -Math.PI / 2;
+        mesh.position.set(worldX + 0.0125, 0, worldZ);
+      } else {
+        // Wall runs along +X from worldX to worldX + len at z = worldZ
+        mesh.position.set(worldX, 0, worldZ - 0.0125);
+      }
+      interiorWallsGroup.add(mesh);
+
+      // Wood trim frame around tunnel portal so portals are crisp even in X-Ray mode!
+      const trimMat = mats.hollowEdge;
+      if (axis === 'z') {
+        addBox(roomGroup, 0.04, 0.27, 0.02, worldX, Y_SHELF + 0.135, worldZ + portalOffset - pw - 0.01, trimMat);
+        addBox(roomGroup, 0.04, 0.27, 0.02, worldX, Y_SHELF + 0.135, worldZ + portalOffset + pw + 0.01, trimMat);
+        addBox(roomGroup, 0.04, 0.025, pw*2 + 0.04, worldX, Y_SHELF + 0.275, worldZ + portalOffset, trimMat);
+      } else {
+        addBox(roomGroup, 0.02, 0.27, 0.04, worldX + portalOffset - pw - 0.01, Y_SHELF + 0.135, worldZ, trimMat);
+        addBox(roomGroup, 0.02, 0.27, 0.04, worldX + portalOffset + pw + 0.01, Y_SHELF + 0.135, worldZ, trimMat);
+        addBox(roomGroup, pw*2 + 0.04, 0.025, 0.04, worldX + portalOffset, Y_SHELF + 0.275, worldZ, trimMat);
+      }
+    }
+
+    // NW Closet (x=0..0.952, z=0..1.189): portals at East wall (x=0.952, z=0.122) & South wall (x=0.122, z=1.189)
+    buildPortalWall(1.189, 1.85, 0.122, 'z', 0.952, 0);
+    buildPortalWall(0.952, 1.85, 0.122, 'x', 0, 1.189);
+
+    // SW Closet (x=0..0.952, z=3.072..4.267): portals at East wall (x=0.952, z=4.145 -> offset 4.145-3.072=1.073) & North wall (x=0.122, z=3.072)
+    buildPortalWall(1.195, 1.85, 4.145 - 3.072, 'z', 0.952, 3.072);
+    buildPortalWall(0.952, 1.85, 0.122, 'x', 0, 3.072);
+
+    // NE Bathroom (x=6.810..9.144, z=0..1.125): portals at West wall (x=6.810, z=0.122) & South wall (x=9.022 -> offset 9.022-6.810=2.212, z=1.125)
+    buildPortalWall(1.125, 1.95, 0.122, 'z', 6.810, 0);
+    buildPortalWall(2.334, 1.95, 9.022 - 6.810, 'x', 6.810, 1.125);
+
+    // Bathroom Sink & Toilet RIGHT UNDERNEATH the narrow 1x8 track shelf (x=6.81..9.144, z=0..1.125)!
+    const bathFixtures = new THREE.Group();
+    roomGroup.add(bathFixtures);
+    // Pedestal Sink at x=7.45, z=0.26 (top of sink at y=0.78m, right below the y=0.854m narrow track board!)
+    const sinkPed = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.72, 16), mats.porcelain);
+    sinkPed.position.set(7.45, 0.36, 0.25);
+    bathFixtures.add(sinkPed);
+    addBox(bathFixtures, 0.50, 0.10, 0.40, 7.45, 0.75, 0.25, mats.porcelain);
+    addBox(bathFixtures, 0.04, 0.09, 0.10, 7.45, 0.82, 0.11, mats.railSilver); // faucet
+
+    // Porcelain Toilet at x=8.25, z=0.32 (tank top at y=0.74m, track runs right above it!)
+    addBox(bathFixtures, 0.42, 0.34, 0.19, 8.25, 0.56, 0.14, mats.porcelain); // tank
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.39, 18), mats.porcelain);
+    bowl.scale.set(1, 1, 1.35);
+    bowl.position.set(8.25, 0.195, 0.40);
+    bathFixtures.add(bowl);
+
+    // Closet hanging rods inside NW & SW closets (above the train at y=1.55m)
+    for (const cz of [0.58, 3.65]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 10), mats.hollowEdge);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(0.47, 1.52, cz);
+      roomGroup.add(rod);
+    }
+
+    // =========================================================================
+    // 6. BENCHWORK: 18" HOLLOW-CORE DOORS, 1x8 TUNNEL LEDGES, 1x3 CHAIR-RAIL & 16x 45° BRACKETS
+    // =========================================================================
+    const benchGroup = new THREE.Group();
+    scene3D.add(benchGroup);
+
+    const doors18 = [
+      { id: 'D1 (18″×80″)', x0: 0.952, x1: 2.984, z0: 0, z1: 0.4572 },
+      { id: 'D2 (18″×80″)', x0: 2.984, x1: 5.016, z0: 0, z1: 0.4572 },
+      { id: 'D3 (18″×70.6″)', x0: 5.016, x1: 6.810, z0: 0, z1: 0.4572 },
+      { id: 'D4 (18″×80″)', x0: 8.6868, x1: 9.144, z0: 1.125, z1: 3.157 },
+      { id: 'D5A (18″×25.7″)', x0: 8.6868, x1: 9.144, z0: 3.157, z1: 3.8098 },
+      { id: 'D6 (18″×80″)', x0: 7.112, x1: 9.144, z0: 3.8098, z1: 4.267 },
+      { id: 'D7 (18″×65.8″)', x0: 5.440, x1: 7.112, z0: 3.8098, z1: 4.267 },
+      { id: 'D8 (18″×80″)', x0: 2.448, x1: 4.480, z0: 3.8098, z1: 4.267 },
+      { id: 'D9 (18″×58.9″)', x0: 0.952, x1: 2.448, z0: 3.8098, z1: 4.267 },
+      { id: 'D10 (18″×74.1″)', x0: 0, x1: 0.4572, z0: 1.189, z1: 3.072 },
+      { id: 'D5B Wye (18″×34.2″)', x0: 0.4572, x1: 1.326, z0: 1.753, z1: 2.2102 },
+    ];
+
+    for (const d of doors18) {
+      const w = (d.x1 - d.x0) - 0.004;
+      const dep = (d.z1 - d.z0) - 0.004;
+      const cx = (d.x0 + d.x1) / 2;
+      const cz = (d.z0 + d.z1) / 2;
+      addBox(benchGroup, w, DOOR_T, dep, cx, Y_SHELF - DOOR_T/2, cz, mats.hollowDoor);
+    }
+
+    // Corner Gusset Fillets inside Wye Alcove so North & South Wye legs sit securely on wood
+    const wyeGussetShape = new THREE.Shape();
+    wyeGussetShape.moveTo(0.4572, 1.35);
+    wyeGussetShape.lineTo(1.10, 1.753);
+    wyeGussetShape.lineTo(1.10, 2.2102);
+    wyeGussetShape.lineTo(0.4572, 2.88);
+    wyeGussetShape.closePath();
+    const wyeGussetGeo = new THREE.ExtrudeGeometry(wyeGussetShape, { depth: DOOR_T, bevelEnabled: false });
+    const wyeGusset = new THREE.Mesh(wyeGussetGeo, mats.hollowDoor);
+    wyeGusset.rotation.x = Math.PI / 2;
+    wyeGusset.position.y = Y_SHELF;
+    benchGroup.add(wyeGusset);
+
+    // Narrow 7.25" (1x8 = 0.184m) Single-Track Ledges inside NW Closet, SW Closet, and NE Bathroom!
+    addBox(benchGroup, 0.952, 0.019, 0.21, 0.952/2, Y_SHELF - 0.0095, 0.11, mats.ledgePine);
+    addBox(benchGroup, 0.21, 0.019, 1.189, 0.11, Y_SHELF - 0.0095, 1.189/2, mats.ledgePine);
+    addBox(benchGroup, 0.55, 0.019, 0.55, 0.34, Y_SHELF - 0.01, 0.34, mats.ledgePine); // NW curve shelf
+
+    addBox(benchGroup, 0.952, 0.019, 0.21, 0.952/2, Y_SHELF - 0.0095, D - 0.11, mats.ledgePine);
+    addBox(benchGroup, 0.21, 0.019, 1.195, 0.11, Y_SHELF - 0.0095, 3.072 + 1.195/2, mats.ledgePine);
+    addBox(benchGroup, 0.55, 0.019, 0.55, 0.34, Y_SHELF - 0.01, D - 0.34, mats.ledgePine); // SW curve shelf
+
+    addBox(benchGroup, 2.334, 0.019, 0.21, 6.810 + 2.334/2, Y_SHELF - 0.0095, 0.11, mats.ledgePine); // over sink & toilet!
+    addBox(benchGroup, 0.21, 0.019, 1.125, W - 0.11, Y_SHELF - 0.0095, 1.125/2, mats.ledgePine);
+    addBox(benchGroup, 0.55, 0.019, 0.55, W - 0.34, Y_SHELF - 0.01, 0.34, mats.ledgePine); // NE curve shelf
+
+    // Continuous 1x3 Chair-Rail Wall Ledger along all 1900 Lath-and-Plaster walls!
+    const Y_LEDGER = Y_SHELF - DOOR_T - 0.035; // 1x3 = 2.5" (0.064m) vertical + top lip under door
+    addBox(benchGroup, 5.858, 0.064, 0.038, 0.952 + 5.858/2, Y_LEDGER, 0.019, mats.pineCleat);
+    addBox(benchGroup, 0.038, 0.064, 2.685, W - 0.019, Y_LEDGER, 1.125 + 2.685/2, mats.pineCleat);
+    addBox(benchGroup, 3.704, 0.064, 0.038, 5.440 + 3.704/2, Y_LEDGER, D - 0.019, mats.pineCleat);
+    addBox(benchGroup, 3.528, 0.064, 0.038, 0.952 + 3.528/2, Y_LEDGER, D - 0.019, mats.pineCleat);
+    addBox(benchGroup, 0.038, 0.064, 1.883, 0.019, Y_LEDGER, 1.189 + 1.883/2, mats.pineCleat);
+
+    // 16x Baseboard-Clearing 45° Wooden Brackets (stopping ABOVE the 8" 1900 baseboard!)
+    function add45Bracket(wx, wz, dirX, dirZ) {
+      const bg = new THREE.Group();
+      bg.position.set(wx, 0, wz);
+      bg.rotation.y = Math.atan2(dirX, dirZ); // local +Z points out from wall into room!
+      // 1. Vertical 1x3 wall drop from chair-rail (0.82m) down to y=0.235m (1.3" ABOVE the 8"=0.203m baseboard!)
+      addBox(bg, 0.064, 0.59, 0.019, 0, 0.53, 0.01, mats.pineCleat);
+      // 2. Horizontal 1x3 seam batten directly under hollow-core doors
+      addBox(bg, 0.064, 0.019, 0.435, 0, Y_SHELF - DOOR_T - 0.0095, 0.225, mats.pineCleat);
+      // 3. 45-degree 2x2 diagonal strut from (y=0.255, z=0.02) up to (y=0.835, z=0.43)
+      const dy = (Y_SHELF - DOOR_T - 0.015) - 0.255;
+      const dz = 0.425 - 0.02;
+      const strutLen = Math.hypot(dy, dz);
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, strutLen), mats.pineStrut);
+      strut.position.set(0, 0.255 + dy / 2, 0.02 + dz / 2);
+      strut.rotation.x = -Math.atan2(dy, dz);
+      strut.castShadow = true;
+      bg.add(strut);
+      benchGroup.add(bg);
+    }
+
+    // Place all 16 brackets at door ends & 80" door seams:
+    for (const bx of [1.05, 2.984, 5.016, 6.71]) add45Bracket(bx, 0, 0, 1);          // North wall (4)
+    for (const bz of [1.22, 3.157, 3.78]) add45Bracket(W, bz, -1, 0);                 // East wall (3)
+    for (const bx of [5.52, 7.112, 8.62]) add45Bracket(bx, D, 0, -1);                 // South-East wall (3)
+    for (const bx of [1.05, 2.448, 4.40]) add45Bracket(bx, D, 0, -1);                 // South-West wall (3)
+    for (const bz of [1.30, 2.13, 2.96]) add45Bracket(0, bz, 1, 0);                   // West alcove (3)
+
+    // =========================================================================
+    // 7. REMOVABLE ATTIC-DOOR BRIDGE + ROLLING 36"x80" ISLAND & BANISTER BRIDGE
+    // =========================================================================
+    // A. 37.8" (0.960m) Removable Lift-Out Bridge across Unfinished Attic Door (x=4.480..5.440)
+    const atticBridgeGroup = new THREE.Group();
+    scene3D.add(atticBridgeGroup);
+    addBox(atticBridgeGroup, 0.956, 0.022, 0.184, 4.96, Y_SHELF - 0.011, 4.145, mats.ledgePine);
+    // Low girder guard rails on lift-out bridge
+    addBox(atticBridgeGroup, 0.956, 0.045, 0.012, 4.96, Y_SHELF + 0.012, 4.055, mats.steelGirder);
+    addBox(atticBridgeGroup, 0.956, 0.045, 0.012, 4.96, Y_SHELF + 0.012, 4.235, mats.steelGirder);
+
+    // B. Lift-Off Stairwell Banister Bridge (x=1.326..3.366, z=1.982) resting on Felt-Lined U-Saddles!
+    const banisterBridgeGroup = new THREE.Group();
+    scene3D.add(banisterBridgeGroup);
+    addBox(banisterBridgeGroup, 2.036, 0.024, 0.184, (1.326 + 3.366)/2, Y_SHELF - 0.012, 1.982, mats.ledgePine);
+    // Half-through steel truss/girder bridge sides across stairwell
+    addBox(banisterBridgeGroup, 1.94, 0.075, 0.012, (1.326 + 3.366)/2, Y_SHELF + 0.02, 1.888, mats.steelGirder);
+    addBox(banisterBridgeGroup, 1.94, 0.075, 0.012, (1.326 + 3.366)/2, Y_SHELF + 0.02, 2.076, mats.steelGirder);
+    // Felt-lined U-saddle blocks straddling the West (x=1.48) and East (x=3.28 if rail, or bridge end) banister!
+    for (const sx of [1.48]) {
+      addBox(banisterBridgeGroup, 0.12, 0.022, 0.20, sx, R_H + 0.011, 1.982, mats.feltPad);
+      addBox(banisterBridgeGroup, 0.018, 0.055, 0.20, sx - 0.052, R_H - 0.015, 1.982, mats.feltPad);
+      addBox(banisterBridgeGroup, 0.018, 0.055, 0.20, sx + 0.052, R_H - 0.015, 1.982, mats.feltPad);
+    }
+
+    // C. Rolling Center Island: Single 36" x 80" (0.9144 x 2.032 m) Hollow-Core Door on 2 Rolling Caster Cabinets!
+    const islandGroup = new THREE.Group();
+    scene3D.add(islandGroup);
+    const IX0 = 3.366, IX1 = 5.398, IZ_MID = 1.982, IW = 0.9144;
+    // Left & right halves around the 32" (0.813m) sunken turntable pit at (3.966, 1.982)!
+    const TT_X = 3.966, TT_Z = 1.982, TT_R = 0.405;
+    // Build the 36"x80" door slab with a clean circular cutout for the 32" sunken turntable pit!
+    const islandShape = new THREE.Shape();
+    islandShape.moveTo(IX0, IZ_MID - IW/2);
+    islandShape.lineTo(IX1, IZ_MID - IW/2);
+    islandShape.lineTo(IX1, IZ_MID + IW/2);
+    islandShape.lineTo(IX0, IZ_MID + IW/2);
+    islandShape.closePath();
+    const pitHole = new THREE.Path();
+    pitHole.absarc(TT_X, TT_Z, TT_R, 0, Math.PI * 2, true);
+    islandShape.holes.push(pitHole);
+    const islandSlabGeo = new THREE.ExtrudeGeometry(islandShape, { depth: DOOR_T, bevelEnabled: false });
+    const islandSlab = new THREE.Mesh(islandSlabGeo, mats.hollowDoor);
+    islandSlab.rotation.x = Math.PI / 2;
+    islandSlab.position.y = Y_SHELF;
+    islandSlab.castShadow = true; islandSlab.receiveShadow = true;
+    islandGroup.add(islandSlab);
+
+    // Two 1x3 longitudinal tie-rails under the 36"x80" door connecting the two rolling cabinets
+    addBox(islandGroup, 1.98, 0.064, 0.022, (IX0+IX1)/2, Y_SHELF - DOOR_T - 0.032, IZ_MID - 0.36, mats.pineCleat);
+    addBox(islandGroup, 1.98, 0.064, 0.022, (IX0+IX1)/2, Y_SHELF - DOOR_T - 0.032, IZ_MID + 0.36, mats.pineCleat);
+
+    // Two Rolling Locking-Caster Cabinets under the ends, leaving a 31" open storage bay in between!
+    function addRollingCabinet(cx) {
+      const cg = new THREE.Group();
+      cg.position.set(cx, 0, IZ_MID);
+      const cabH = Y_SHELF - DOOR_T - 0.085;
+      addBox(cg, 0.61, cabH, 0.78, 0, 0.085 + cabH/2, 0, mats.cabinetDark);
+      // Drawer/door lines & handles
+      addBox(cg, 0.012, cabH - 0.08, 0.35, -0.306, 0.085 + cabH/2, -0.19, mats.railSilver);
+      addBox(cg, 0.012, cabH - 0.08, 0.35, -0.306, 0.085 + cabH/2, 0.19, mats.railSilver);
+      // 4 Locking Swivel Casters
+      for (const [wx, wz] of [[-0.25,-0.33],[0.25,-0.33],[-0.25,0.33],[0.25,0.33]]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.026, 14), mats.railBlack);
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(wx, 0.038, wz);
+        cg.add(wheel);
+        addBox(cg, 0.04, 0.03, 0.04, wx, 0.072, wz, mats.railSilver);
+      }
+      islandGroup.add(cg);
+    }
+    addRollingCabinet(IX0 + 0.33);
+    addRollingCabinet(IX1 - 0.33);
+
+    // =========================================================================
+    // 8. 1906 MARCELINE SANTA FE 32" TURNTABLE & 3-STALL CLERESTORY ROUNDHOUSE!
+    // =========================================================================
+    // Sunken Concrete Turntable Pit + Ring Rail
+    const pitFloor = new THREE.Mesh(new THREE.CylinderGeometry(TT_R + 0.012, TT_R + 0.012, 0.018, 40), new THREE.MeshStandardMaterial({ color: 0x9c988e, roughness: 0.9 }));
+    pitFloor.position.set(TT_X, Y_SHELF - 0.068, TT_Z);
+    islandGroup.add(pitFloor);
+    const pitWall = new THREE.Mesh(new THREE.CylinderGeometry(TT_R, TT_R, 0.072, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xb2aea3, roughness: 0.85, side: THREE.DoubleSide }));
+    pitWall.position.set(TT_X, Y_SHELF - 0.035, TT_Z);
+    islandGroup.add(pitWall);
+    const pitRingRail = new THREE.Mesh(new THREE.TorusGeometry(TT_R - 0.028, 0.004, 8, 48), mats.railSilver);
+    pitRingRail.rotation.x = Math.PI / 2;
+    pitRingRail.position.set(TT_X, Y_SHELF - 0.056, TT_Z);
+    islandGroup.add(pitRingRail);
+
+    // Rotating 32" (0.800m) Half-Through Plate-Girder "Armstrong" Bridge (modeled on New-Santa-Fe-Roundhouse.jpg!)
+    const turntableBridge = new THREE.Group();
+    turntableBridge.position.set(TT_X, Y_SHELF, TT_Z);
+    islandGroup.add(turntableBridge);
+
+    // Deck & tapered black riveted plate girders (taller in center like 1906 #1810 photo!)
+    addBox(turntableBridge, 0.795, 0.018, 0.115, 0, -0.012, 0, mats.tieBrown);
+    function makeGirderSide(zOff) {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.395, -0.035);
+      sh.lineTo(0.395, -0.035);
+      sh.lineTo(0.395, 0.022);
+      sh.lineTo(0.11, 0.062);
+      sh.lineTo(-0.11, 0.062);
+      sh.lineTo(-0.395, 0.022);
+      sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.010, bevelEnabled: false });
+      const m = new THREE.Mesh(g, mats.steelGirder);
+      m.position.z = zOff;
+      turntableBridge.add(m);
+      // 11 vertical stiffener ribs matching the 1906 Marceline photo!
+      for (let k = -5; k <= 5; k++) {
+        const rx = k * 0.07;
+        const hRib = 0.075 - Math.abs(k) * 0.006;
+        addBox(turntableBridge, 0.007, hRib, 0.014, rx, hRib/2 - 0.02, zOff + 0.005, mats.steelGirder);
+      }
+    }
+    makeGirderSide(-0.068);
+    makeGirderSide(0.058);
+    // Wooden "Armstrong" hand-push lever bars at both ends!
+    addBox(turntableBridge, 0.14, 0.012, 0.014, -0.43, 0.035, -0.08, mats.pineStrut);
+    addBox(turntableBridge, 0.14, 0.012, 0.014, 0.43, 0.035, 0.08, mats.pineStrut);
+
+    // 3-Stall 1906 Marceline Santa Fe Clerestory Roundhouse Slice (stalls at -12.5°, 0°, +12.5°)
+    const STALL_ANGLES = [-12.5 * Math.PI/180, 0, 12.5 * Math.PI/180];
+    const RH_R0 = 0.520; // front stall doors radius from TT pivot
+    const RH_R1 = 1.380; // rear brick wall radius (33.9" = 0.86m stall depth!)
+    const RH_H  = 0.305; // 12" tall G-scale roundhouse eaves + raised clerestory monitor!
+
+    const rhGroup = new THREE.Group();
+    rhGroup.position.set(TT_X, Y_SHELF, TT_Z);
+    islandGroup.add(rhGroup);
+
+    const halfSector = 18.75 * Math.PI / 180;
+    // Outer curved brick rear wall segments + large arched industrial windows
+    for (let s = 0; s < 3; s++) {
+      const a0 = -halfSector + s * (12.5 * Math.PI / 180);
+      const a1 = a0 + 12.5 * Math.PI / 180;
+      const aMid = (a0 + a1) / 2;
+      const x0 = Math.cos(a0)*RH_R1, z0 = Math.sin(a0)*RH_R1;
+      const x1 = Math.cos(a1)*RH_R1, z1 = Math.sin(a1)*RH_R1;
+      const segW = Math.hypot(x1 - x0, z1 - z0);
+      const rearWall = new THREE.Mesh(new THREE.BoxGeometry(0.022, RH_H, segW), mats.brick);
+      rearWall.position.set((x0+x1)/2, RH_H/2, (z0+z1)/2);
+      rearWall.rotation.y = -aMid;
+      rearWall.castShadow = true;
+      rhGroup.add(rearWall);
+
+      // White-trimmed front stall portal posts & lintel (exact look of 1906 Marceline photo!)
+      const fx0 = Math.cos(a0)*RH_R0, fz0 = Math.sin(a0)*RH_R0;
+      const fx1 = Math.cos(a1)*RH_R0, fz1 = Math.sin(a1)*RH_R0;
+      const fW = Math.hypot(fx1 - fx0, fz1 - fz0);
+      addBox(rhGroup, 0.024, RH_H, 0.024, fx0, RH_H/2, fz0, mats.baseboard);
+      if (s === 2) addBox(rhGroup, 0.024, RH_H, 0.024, fx1, RH_H/2, fz1, mats.baseboard);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.048, fW + 0.01), mats.baseboard);
+      lintel.position.set((fx0+fx1)/2, RH_H - 0.024, (fz0+fz1)/2);
+      lintel.rotation.y = -aMid;
+      rhGroup.add(lintel);
+
+      // Open double timber roundhouse doors swung outward slightly
+      for (const side of [-1, 1]) {
+        const da = side === -1 ? a0 : a1;
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.075, RH_H - 0.05, 0.01), mats.tieBrown);
+        door.position.set(Math.cos(da)*(RH_R0 - 0.036), (RH_H - 0.05)/2, Math.sin(da)*(RH_R0 - 0.036) - side * 0.012);
+        door.rotation.y = -da + side * 0.22;
+        rhGroup.add(door);
+      }
+
+      // Smoke jack chimney on each stall roof
+      const jack = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.11, 12), mats.steelGirder);
+      jack.position.set(Math.cos(aMid)*(RH_R0 + 0.22), RH_H + 0.07, Math.sin(aMid)*(RH_R0 + 0.22));
+      rhGroup.add(jack);
+    }
+
+    // Two radial brick end walls of the 3-stall slice
+    for (const ang of [-halfSector, halfSector]) {
+      const rMid = (RH_R0 + RH_R1) / 2;
+      const sideW = new THREE.Mesh(new THREE.BoxGeometry(RH_R1 - RH_R0, RH_H, 0.022), mats.brick);
+      sideW.position.set(Math.cos(ang)*rMid, RH_H/2, Math.sin(ang)*rMid);
+      sideW.rotation.y = -ang;
+      sideW.castShadow = true;
+      rhGroup.add(sideW);
+    }
+
+    // Semi-transparent Sector Roof + Raised 1906 Clerestory Monitor Windows (so you can also peek at the parked engines!)
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.75, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+    const roofShape = new THREE.Shape();
+    roofShape.absarc(0, 0, RH_R1 + 0.02, -halfSector - 0.01, halfSector + 0.01, false);
+    roofShape.absarc(0, 0, RH_R0 - 0.02, halfSector + 0.01, -halfSector - 0.01, true);
+    roofShape.closePath();
+    const roofMesh = new THREE.Mesh(new THREE.ShapeGeometry(roofShape, 18), roofMat);
+    roofMesh.rotation.x = Math.PI / 2;
+    roofMesh.position.y = RH_H;
+    rhGroup.add(roofMesh);
+
+    // Raised Clerestory Monitor Band (signature architectural feature of 1906 Marceline Roundhouse!)
+    const clereShape = new THREE.Shape();
+    clereShape.absarc(0, 0, 1.06, -halfSector, halfSector, false);
+    clereShape.absarc(0, 0, 0.76, halfSector, -halfSector, true);
+    clereShape.closePath();
+    const clereGeo = new THREE.ExtrudeGeometry(clereShape, { depth: 0.075, bevelEnabled: false });
+    const clereMesh = new THREE.Mesh(clereGeo, new THREE.MeshStandardMaterial({ color: 0xd6dee8, roughness: 0.4, transparent: true, opacity: 0.75 }));
+    clereMesh.rotation.x = -Math.PI / 2;
+    clereMesh.position.y = RH_H;
+    rhGroup.add(clereMesh);
+
+    // Town Depot along North Passing Siding & 2-Track Car Barn on SE Wall!
+    // Marceline Santa Fe Depot (x=3.88, z=0.38 on the 18" North doors)
+    addBox(benchGroup, 0.72, 0.21, 0.14, 3.88, Y_SHELF + 0.105, 0.38, new THREE.MeshStandardMaterial({ color: 0xd9b36c, roughness: 0.75 }));
+    addBox(benchGroup, 0.80, 0.04, 0.19, 3.88, Y_SHELF + 0.225, 0.38, mats.brick);
+    // 2-Track Car Barn on SE Wall (x=7.55..8.35, z=3.95 on Doors D6/D7)
+    addBox(benchGroup, 0.82, 0.25, 0.32, 7.92, Y_SHELF + 0.125, 3.95, new THREE.MeshStandardMaterial({ color: 0x6e3228, roughness: 0.8, transparent: true, opacity: 0.82 }));
+
+    // =========================================================================
+    // 9. 3-COLOR 3D-PRINTED G-SCALE TRACK BUILDER (45mm Gauge, Brown/Black/Silver)
+    // =========================================================================
+    function renderTrackPolylines(polylines, parentGroup) {
+      // Collect tie transforms & build continuous Black rail web + Silver railhead ribbons!
+      const tieDummy = new THREE.Object3D();
+      const tieMatrices = [];
+      const GAUGE_HALF = 0.0225; // 45mm gauge / 2
+
+      for (const pts of polylines) {
+        // Compute cumulative arc length
+        const d = [0];
+        for (let i = 1; i < pts.length; i++) {
+          d.push(d[i-1] + pts[i].distanceTo(pts[i-1]));
+        }
+        const total = d[d.length - 1];
+        const step = 0.028; // sleeper every 28mm
+        let idx = 0;
+        for (let s = 0.014; s < total; s += step) {
+          while (idx < d.length - 2 && d[idx + 1] < s) idx++;
+          const segL = Math.max(1e-5, d[idx + 1] - d[idx]);
+          const u = (s - d[idx]) / segL;
+          const p = new THREE.Vector3().lerpVectors(pts[idx], pts[idx + 1], u);
+          const dir = new THREE.Vector3().subVectors(pts[idx + 1], pts[idx]).normalize();
+          tieDummy.position.set(p.x, p.y + 0.0025, p.z);
+          tieDummy.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
+          tieDummy.updateMatrix();
+          tieMatrices.push(tieDummy.matrix.clone());
+        }
+
+        // Left & right rails (black web + silver head)
+        for (const side of [-1, 1]) {
+          const railPts = pts.map((p, i) => {
+            const pPrev = pts[Math.max(0, i - 1)];
+            const pNext = pts[Math.min(pts.length - 1, i + 1)];
+            const tan = new THREE.Vector3().subVectors(pNext, pPrev).normalize();
+            const nrm = new THREE.Vector3(-tan.z, 0, tan.x);
+            return new THREE.Vector3(p.x + nrm.x * side * GAUGE_HALF, p.y, p.z + nrm.z * side * GAUGE_HALF);
+          });
+          parentGroup.add(buildRibbonRail(railPts, 0.0038, 0.005, 0.008, mats.railBlack));
+          parentGroup.add(buildRibbonRail(railPts, 0.0044, 0.0108, 0.0032, mats.railSilver));
+        }
+      }
+
+      const tieGeo = new THREE.BoxGeometry(0.0763, 0.005, 0.015);
+      const tieInst = new THREE.InstancedMesh(tieGeo, mats.tieBrown, tieMatrices.length);
+      tieMatrices.forEach((m, i) => tieInst.setMatrixAt(i, m));
+      tieInst.receiveShadow = true;
+      parentGroup.add(tieInst);
+    }
+
+    function buildRibbonRail(pts, width, yCenter, height, mat) {
+      const hw = width / 2, hh = height / 2;
+      const verts = [], indices = [];
+      for (let i = 0; i < pts.length; i++) {
+        const pPrev = pts[Math.max(0, i - 1)];
+        const pNext = pts[Math.min(pts.length - 1, i + 1)];
+        const tan = new THREE.Vector3().subVectors(pNext, pPrev).normalize();
+        const nx = -tan.z, nz = tan.x;
+        const p = pts[i];
+        // Top-left, Top-right, Bot-right, Bot-left
+        verts.push(p.x - nx*hw, p.y + yCenter + hh, p.z - nz*hw);
+        verts.push(p.x + nx*hw, p.y + yCenter + hh, p.z + nz*hw);
+        verts.push(p.x + nx*hw, p.y + yCenter - hh, p.z + nz*hw);
+        verts.push(p.x - nx*hw, p.y + yCenter - hh, p.z - nz*hw);
+        if (i > 0) {
+          const b = (i - 1) * 4, c = i * 4;
+          indices.push(b, c, c+1, b, c+1, b+1);     // top
+          indices.push(b+1, c+1, c+2, b+1, c+2, b+2); // right
+          indices.push(b+3, b, c, b+3, c, c+3);     // left
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      return new THREE.Mesh(g, mat);
+    }
+
+    // Helper to sample arcs & lines
+    const M = 0.122, R = 0.61721;
+    function arcPts(cx, cz, r, aStart, aEnd, steps = 18) {
+      const out = [];
+      for (let i = 0; i <= steps; i++) {
+        const a = aStart + (aEnd - aStart) * (i / steps);
+        out.push(new THREE.Vector3(cx + Math.cos(a)*r, Y_SHELF, cz + Math.sin(a)*r));
+      }
+      return out;
+    }
+
+    // Outer Mainline Path split so the Attic-Door Lift-Out Bridge (x=4.48..5.44, z=4.145) lifts out cleanly!
+    const mainLoopContinuous = [
+      new THREE.Vector3(0.7392, Y_SHELF, M),
+      new THREE.Vector3(8.4048, Y_SHELF, M),
+      ...arcPts(8.4048, 0.7392, R, -Math.PI/2, 0, 20).slice(1),
+      new THREE.Vector3(W - M, Y_SHELF, 3.5278),
+      ...arcPts(8.4048, 3.5278, R, 0, Math.PI/2, 20).slice(1),
+      new THREE.Vector3(5.440, Y_SHELF, D - M),
+      new THREE.Vector3(4.480, Y_SHELF, D - M),
+      new THREE.Vector3(0.7392, Y_SHELF, D - M),
+      ...arcPts(0.7392, 3.5278, R, Math.PI/2, Math.PI, 20).slice(1),
+      new THREE.Vector3(M, Y_SHELF, 0.7392),
+      ...arcPts(0.7392, 0.7392, R, Math.PI, Math.PI*1.5, 20).slice(1),
+    ];
+
+    // Fixed Room Tracks (excluding lift-out bridges & island)
+    const fixedTrackGroup = new THREE.Group();
+    scene3D.add(fixedTrackGroup);
+
+    const northAndEastToBridge = [
+      new THREE.Vector3(0.7392, Y_SHELF, M),
+      new THREE.Vector3(8.4048, Y_SHELF, M),
+      ...arcPts(8.4048, 0.7392, R, -Math.PI/2, 0, 18).slice(1),
+      new THREE.Vector3(W - M, Y_SHELF, 3.5278),
+      ...arcPts(8.4048, 3.5278, R, 0, Math.PI/2, 18).slice(1),
+      new THREE.Vector3(5.440, Y_SHELF, D - M),
+    ];
+    const bridgeToNorth = [
+      new THREE.Vector3(4.480, Y_SHELF, D - M),
+      new THREE.Vector3(0.7392, Y_SHELF, D - M),
+      ...arcPts(0.7392, 3.5278, R, Math.PI/2, Math.PI, 18).slice(1),
+      new THREE.Vector3(M, Y_SHELF, 0.7392),
+      ...arcPts(0.7392, 0.7392, R, Math.PI, Math.PI*1.5, 18).slice(1),
+    ];
+
+    // North Passing Siding (12 ft parallel siding at z = 0.274m)
+    const northSiding = [
+      new THREE.Vector3(1.50, Y_SHELF, M),
+      new THREE.Vector3(1.753, Y_SHELF, M + 0.0695),
+      ...arcPts(2.062, M + 0.152 - R, R, Math.PI/2 + Math.PI/6, Math.PI/2, 8).slice(1),
+      new THREE.Vector3(5.70, Y_SHELF, M + 0.152),
+      ...arcPts(5.70, M + 0.152 - R, R, Math.PI/2, Math.PI/2 - Math.PI/6, 8).slice(1),
+      new THREE.Vector3(6.26, Y_SHELF, M),
+    ];
+
+    // South-East 2-Track Car Barn Spurs (opposite bathroom!)
+    const carBarn1 = [
+      new THREE.Vector3(5.65, Y_SHELF, D - M),
+      new THREE.Vector3(6.15, Y_SHELF, D - M - 0.130),
+      new THREE.Vector3(8.25, Y_SHELF, D - M - 0.130),
+    ];
+    const carBarn2 = [
+      new THREE.Vector3(6.15, Y_SHELF, D - M - 0.130),
+      new THREE.Vector3(6.65, Y_SHELF, D - M - 0.260),
+      new THREE.Vector3(8.25, Y_SHELF, D - M - 0.260),
+    ];
+
+    // West Window Wye (North & South curved legs meeting smoothly at Wye Stem x=1.326, z=1.982)
+    const wyeNorth = [
+      new THREE.Vector3(M, Y_SHELF, 1.982 - R),
+      ...arcPts(M + R, 1.982 - R, R, Math.PI, Math.PI * 0.5, 16).slice(1),
+      new THREE.Vector3(1.326, Y_SHELF, 1.982),
+    ];
+    const wyeSouth = [
+      new THREE.Vector3(M, Y_SHELF, 1.982 + R),
+      ...arcPts(M + R, 1.982 + R, R, Math.PI, Math.PI * 1.5, 16).slice(1),
+      new THREE.Vector3(1.326, Y_SHELF, 1.982),
+    ];
+
+    renderTrackPolylines([northAndEastToBridge, bridgeToNorth, northSiding, carBarn1, carBarn2, wyeNorth, wyeSouth], fixedTrackGroup);
+
+    // Track on Attic-Door Lift-Out Bridge
+    renderTrackPolylines([[new THREE.Vector3(4.480, Y_SHELF, D - M), new THREE.Vector3(5.440, Y_SHELF, D - M)]], atticBridgeGroup);
+
+    // Track on Stairwell Banister Lift-Off Bridge
+    renderTrackPolylines([[new THREE.Vector3(1.326, Y_SHELF, 1.982), new THREE.Vector3(3.366, Y_SHELF, 1.982)]], banisterBridgeGroup);
+
+    // Tracks on Rolling 36"x80" Island (Turntable Lead + 3 Marceline Roundhouse Stalls)
+    const islandTracks = [
+      [new THREE.Vector3(3.366, Y_SHELF, 1.982), new THREE.Vector3(TT_X - TT_R, Y_SHELF, 1.982)],
+      ...STALL_ANGLES.map(ang => [
+        new THREE.Vector3(TT_X + Math.cos(ang)*TT_R, Y_SHELF, TT_Z + Math.sin(ang)*TT_R),
+        new THREE.Vector3(TT_X + Math.cos(ang)*(RH_R1 - 0.04), Y_SHELF, TT_Z + Math.sin(ang)*(RH_R1 - 0.04)),
+      ])
+    ];
+    renderTrackPolylines(islandTracks, islandGroup);
+
+    // Track on Rotating 32" Turntable Bridge (local to turntableBridge, y=0)
+    renderTrackPolylines([[new THREE.Vector3(-0.398, 0, 0), new THREE.Vector3(0.398, 0, 0)]], turntableBridge);
+
+    // =========================================================================
+    // 10. BACHMANN "BIG HAULER" 4-6-0 STEAM ENGINES & ROLLING STOCK!
+    // =========================================================================
+    function buildBigHaulerLoco(bodyColor = 0x181a1e, trimGold = 0xd4a438) {
+      const g = new THREE.Group();
+      const blackMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.35, metalness: 0.45 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: trimGold, roughness: 0.25, metalness: 0.85 });
+      const redTrim  = new THREE.MeshStandardMaterial({ color: 0x9e2323, roughness: 0.5 });
+
+      // Boiler & Smokebox (+X is forward!)
+      const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.25, 18), blackMat);
+      boiler.rotation.z = Math.PI / 2;
+      boiler.position.set(0.03, 0.095, 0);
+      boiler.castShadow = true;
+      g.add(boiler);
+
+      // Smokestack, Steam Dome & Sand Dome
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.011, 0.065, 14), blackMat);
+      stack.position.set(0.125, 0.148, 0);
+      g.add(stack);
+      const dome1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), brassMat);
+      dome1.position.set(0.055, 0.132, 0);
+      g.add(dome1);
+      const dome2 = new THREE.Mesh(new THREE.SphereGeometry(0.020, 14, 10), blackMat);
+      dome2.position.set(-0.015, 0.132, 0);
+      g.add(dome2);
+
+      // Cab (painted black w/ red roof like classic Santa Fe / repainted Big Hauler!)
+      addBox(g, 0.115, 0.115, 0.102, -0.135, 0.108, 0, blackMat);
+      addBox(g, 0.135, 0.014, 0.112, -0.135, 0.170, 0, redTrim);
+
+      // Cowcatcher pilot & Brass Headlamp
+      const pilot = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.075, 4), redTrim);
+      pilot.rotation.z = -Math.PI / 2;
+      pilot.rotation.x = Math.PI / 4;
+      pilot.position.set(0.18, 0.032, 0);
+      g.add(pilot);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.022, 12), brassMat);
+      lamp.rotation.z = Math.PI / 2;
+      lamp.position.set(0.165, 0.122, 0);
+      g.add(lamp);
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.011, 12), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+      glow.rotation.y = Math.PI / 2;
+      glow.position.set(0.177, 0.122, 0);
+      g.add(glow);
+
+      // Frame & 6 Drive Wheels (4-6-0)
+      addBox(g, 0.36, 0.028, 0.056, -0.01, 0.042, 0, blackMat);
+      for (const wx of [-0.12, -0.045, 0.03]) {
+        for (const wz of [-0.027, 0.027]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 16), redTrim);
+          wh.rotation.x = Math.PI / 2;
+          wh.position.set(wx, 0.028, wz);
+          g.add(wh);
+        }
+      }
+      return g;
+    }
+
+    function buildFreightCar(len, h, colorHex, isTender = false, isCaboose = false) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.6 });
+      addBox(g, len, 0.016, 0.096, 0, 0.035, 0, darkMat);
+      addBox(g, len - 0.02, h, 0.102, 0, 0.043 + h/2, 0, bodyMat);
+      if (isTender) {
+        // Coal load
+        addBox(g, len * 0.6, 0.022, 0.088, 0.03, 0.043 + h + 0.008, 0, darkMat);
+      } else {
+        addBox(g, len, 0.012, 0.110, 0, 0.043 + h + 0.006, 0, darkMat);
+      }
+      if (isCaboose) {
+        addBox(g, 0.09, 0.042, 0.085, 0, 0.043 + h + 0.03, 0, bodyMat);
+      }
+      for (const wx of [-len*0.32, len*0.32]) {
+        for (const wz of [-0.026, 0.026]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.007, 12), darkMat);
+          wh.rotation.x = Math.PI / 2;
+          wh.position.set(wx, 0.018, wz);
+          g.add(wh);
+        }
+      }
+      return g;
+    }
+
+    // Park 1 painted-black Santa Fe Big Hauler RIGHT ON THE 32" MARCELINE TURNTABLE + 2 in the Roundhouse Stalls!
+    const ttLoco = buildBigHaulerLoco(0x16181c);
+    ttLoco.position.set(0.11, 0.0135, 0);
+    turntableBridge.add(ttLoco);
+    const ttTender = buildFreightCar(0.24, 0.078, 0x16181c, true);
+    ttTender.position.set(-0.22, 0.0135, 0);
+    turntableBridge.add(ttTender);
+
+    for (const stallIdx of [0, 2]) {
+      const ang = STALL_ANGLES[stallIdx];
+      const parked = buildBigHaulerLoco(stallIdx === 0 ? 0x1b2430 : 0x2b1d19);
+      parked.position.set(TT_X + Math.cos(ang)*0.82, Y_RAIL, TT_Z + Math.sin(ang)*0.82);
+      parked.rotation.y = -ang + Math.PI; // nose pointing out toward turntable like 1906 roundhouse!
+      islandGroup.add(parked);
+    }
+
+    // Park a 2nd train set on the 12-ft North Passing Siding!
+    const sidingCars = [
+      { mesh: buildBigHaulerLoco(0x23272f), x: 4.55 },
+      { mesh: buildFreightCar(0.24, 0.078, 0x23272f, true), x: 4.22 },
+      { mesh: buildFreightCar(0.39, 0.11, 0x8d5b2c), x: 3.86 },
+      { mesh: buildFreightCar(0.39, 0.11, 0xc98b2e), x: 3.43 },
+      { mesh: buildFreightCar(0.34, 0.105, 0x9e2424, false, true), x: 3.02 },
+    ];
+    for (const c of sidingCars) {
+      c.mesh.position.set(c.x, Y_RAIL, M + 0.152);
+      fixedTrackGroup.add(c.mesh);
+    }
+
+    // Animated Mainline Consist (Santa Fe Painted-Black Big Hauler 4-6-0 + Tender + Boxcar + Reefer + Red Caboose!)
+    const mainLoopCurve = new THREE.CatmullRomCurve3(mainLoopContinuous, true, 'centripetal', 0.02);
+    const LOOP_LEN = mainLoopCurve.getLength();
+
+    const consist = [
+      { mesh: buildBigHaulerLoco(0x14161a), offset: 0.0 },
+      { mesh: buildFreightCar(0.25, 0.080, 0x14161a, true), offset: 0.35 },
+      { mesh: buildFreightCar(0.40, 0.112, 0x8c3b2b), offset: 0.72 },
+      { mesh: buildFreightCar(0.40, 0.112, 0xd49b35), offset: 1.16 },
+      { mesh: buildFreightCar(0.35, 0.105, 0xa52222, false, true), offset: 1.58 },
+    ];
+    consist.forEach(c => scene3D.add(c.mesh));
+
+    // Subtle puffing steam particles from the animated locomotive stack
+    const smokePuffs = [];
+    const puffGeo = new THREE.SphereGeometry(0.022, 8, 8);
+    const puffMat = new THREE.MeshBasicMaterial({ color: 0xeef2f7, transparent: true, opacity: 0.45 });
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(puffGeo, puffMat.clone());
+      m.visible = false;
+      scene3D.add(m);
+      smokePuffs.push({ mesh: m, age: 99 });
+    }
+
+    // =========================================================================
+    // 11. 3D LABELS OVERLAY
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelDefs = [
+      { text: 'Marceline 3-Stall Roundhouse', sub: '36″×80″ Rolling Island', pos: new THREE.Vector3(4.85, Y_SHELF + 0.42, 1.98) },
+      { text: '32″ Armstrong Turntable', sub: 'Fits 30″ Big Hauler', pos: new THREE.Vector3(3.966, Y_SHELF + 0.22, 1.98) },
+      { text: 'West Window Wye', sub: '3 Switches', pos: new THREE.Vector3(0.48, Y_SHELF + 0.22, 1.98) },
+      { text: 'Lift-Off Banister Bridge', sub: 'Felt U-Saddles', pos: new THREE.Vector3(2.35, Y_SHELF + 0.22, 1.98) },
+      { text: 'Bathroom Tunnel', sub: '1×8 Ledge Over Sink & Toilet', pos: new THREE.Vector3(7.95, Y_SHELF + 0.34, 0.25) },
+      { text: 'NW Closet Tunnel', sub: 'R600 90° Curve', pos: new THREE.Vector3(0.45, Y_SHELF + 0.32, 0.45) },
+      { text: 'SW Closet Tunnel', sub: 'R600 90° Curve', pos: new THREE.Vector3(0.45, Y_SHELF + 0.32, 3.85) },
+      { text: '12′ Passing Siding', sub: 'Doors D1–D3 (18″ wide)', pos: new THREE.Vector3(3.88, Y_SHELF + 0.36, 0.28) },
+      { text: '37.8″ Lift-Out Bridge', sub: 'Unfinished Attic Door', pos: new THREE.Vector3(4.96, Y_SHELF + 0.22, 4.14) },
+      { text: '2-Track Car Barn', sub: 'Doors D6–D7', pos: new THREE.Vector3(7.6, Y_SHELF + 0.36, 3.95) },
+    ];
+    for (const def of labelDefs) {
+      const el = document.createElement('div');
+      el.className = 'tag-3d';
+      el.innerHTML = `${def.text}<small>${def.sub}</small>`;
+      labelsLayer.appendChild(el);
+      def.el = el;
+    }
+
+    // =========================================================================
+    // 12. INTERACTIVE CONTROLS, CAMERA MODES, WALKING & 360° PHOTO TOGGLE
+    // =========================================================================
+    let activeMode = 'orbit'; // 'orbit' | 'walk' | 'cab' | '360-stairs' | '360-center'
+    let trainDist = 2.0;      // meters along loop
+    let spinTurntable = false;
+    let bridgeLifted = false;
+    let islandRolled = false;
+    let showLabels = true;
+
+    const hintEl = document.getElementById('hud-hint');
+    const walkPad = document.getElementById('walk-pad');
+    const controls3DBar = document.getElementById('controls-3d');
+
+    const modeButtons = {
+      'orbit': document.getElementById('mode-orbit'),
+      'walk': document.getElementById('mode-walk'),
+      'cab': document.getElementById('mode-cab'),
+      '360-stairs': document.getElementById('mode-360-stairs'),
+      '360-center': document.getElementById('mode-360-center'),
+    };
+
+    let walkYaw = -0.6, walkPitch = -0.12;
+    const walkPos = new THREE.Vector3(3.6, 1.68, 3.1); // 5'6" eye height standing by stairwell landing!
+    const keys = {};
+    const touchMove = { fwd: false, back: false, left: false, right: false };
+
+    function setMode(m) {
+      activeMode = m;
+      for (const [k, btn] of Object.entries(modeButtons)) {
+        btn.setAttribute('aria-pressed', String(k === m));
+      }
+      const is360 = m.startsWith('360-');
+      controls3DBar.style.display = is360 ? 'none' : 'flex';
+      labelsLayer.style.display = (!is360 && showLabels && m !== 'cab') ? 'block' : 'none';
+      walkPad.classList.toggle('visible', m === 'walk');
+
+      if (m === 'orbit') {
+        controls.enabled = true;
+        controls.enablePan = true;
+        controls.minDistance = 0.15;
+        controls.maxDistance = 16;
+        camera.fov = 52; camera.updateProjectionMatrix();
+        ceilingGroup.visible = document.getElementById('tog-ceiling').checked;
+        camera.position.set(4.57, 3.6, 7.1);
+        controls.target.set(4.57, 0.9, 2.13);
+        controls.update();
+        hintEl.textContent = 'Drag to orbit • Scroll/pinch to zoom • Right-drag to pan';
+      } else if (m === 'walk') {
+        controls.enabled = false;
+        camera.fov = 62; camera.updateProjectionMatrix();
+        ceilingGroup.visible = true; // Show authentic barrel-vaulted ceiling when walking inside room!
+        walkPos.set(3.55, 1.65, 3.05);
+        walkYaw = -0.65; walkPitch = -0.12;
+        hintEl.textContent = 'Walk Mode: W/A/S/D or Arrow Keys (or on-screen pad) to walk • Drag view to look around';
+      } else if (m === 'cab') {
+        controls.enabled = false;
+        camera.fov = 66; camera.updateProjectionMatrix();
+        ceilingGroup.visible = true;
+        hintEl.textContent = 'Riding Santa Fe Big Hauler 4-6-0 — tunneling through closets & bathroom!';
+      } else if (is360) {
+        controls.enabled = true;
+        controls.enablePan = false;
+        controls.minDistance = 0.01;
+        controls.maxDistance = 0.02;
+        camera.fov = 72; camera.updateProjectionMatrix();
+        controls.target.set(0, 0, 0);
+        camera.position.set(-0.01, 0, 0);
+        controls.update();
+        const url = m === '360-stairs' ? './assets/attic_360_stairs.jpg' : './assets/attic_360_center.jpg';
+        sphere360Mat.map = loadPano(m, url);
+        sphere360Mat.needsUpdate = true;
+        hintEl.textContent = m === '360-stairs'
+          ? 'Real Insta360 Photo (Stairwell & West Closets) — Drag to look 360° around the real room!'
+          : 'Real Insta360 Photo (Center Ceiling Fan, Unfinished Attic Door & NE Bathroom) — Drag to look 360°!';
+      }
+    }
+
+    for (const [k, btn] of Object.entries(modeButtons)) {
+      btn.addEventListener('click', () => setMode(k));
+    }
+
+    // Walk look drag + keyboard + touch D-pad
+    let draggingWalk = false, lastX = 0, lastY = 0;
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (activeMode === 'walk') { draggingWalk = true; lastX = e.clientX; lastY = e.clientY; }
+    });
+    window.addEventListener('pointermove', e => {
+      if (draggingWalk && activeMode === 'walk') {
+        walkYaw -= (e.clientX - lastX) * 0.0042;
+        walkPitch = Math.max(-1.2, Math.min(1.1, walkPitch - (e.clientY - lastY) * 0.0042));
+        lastX = e.clientX; lastY = e.clientY;
+      }
+    });
+    window.addEventListener('pointerup', () => { draggingWalk = false; });
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    walkPad.querySelectorAll('button').forEach(btn => {
+      const dir = btn.dataset.move;
+      const on = e => { e.preventDefault(); touchMove[dir] = true; };
+      const off = () => { touchMove[dir] = false; };
+      btn.addEventListener('pointerdown', on);
+      btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off);
+      btn.addEventListener('pointercancel', off);
+    });
+
+    // Camera Presets
+    const presets = {
+      overview:   { pos: [4.57, 3.8, 7.2],  tgt: [4.57, 0.85, 2.13] },
+      roundhouse: { pos: [3.25, 1.55, 3.15], tgt: [4.45, 0.96, 1.98] },
+      wye:        { pos: [2.45, 1.75, 3.05], tgt: [0.85, 0.90, 1.98] },
+      bathroom:   { pos: [7.15, 1.38, 1.95], tgt: [8.05, 0.75, 0.30] },
+      siding:     { pos: [3.90, 1.50, 1.65], tgt: [3.90, 0.92, 0.22] },
+      carbarn:    { pos: [6.50, 1.55, 2.85], tgt: [7.45, 0.92, 4.02] },
+      bracket:    { pos: [2.35, 0.68, 1.05], tgt: [2.98, 0.55, 0.15] },
+    };
+    document.getElementById('preset-select').addEventListener('change', e => {
+      const p = presets[e.target.value];
+      if (!p) return;
+      if (activeMode !== 'orbit') setMode('orbit');
+      camera.position.set(...p.pos);
+      controls.target.set(...p.tgt);
+      controls.update();
+      e.target.value = '';
+    });
+
+    // Interactive Toggles
+    document.getElementById('btn-turntable').addEventListener('click', e => {
+      spinTurntable = !spinTurntable;
+      e.currentTarget.setAttribute('aria-pressed', String(spinTurntable));
+    });
+    document.getElementById('btn-attic-bridge').addEventListener('click', e => {
+      bridgeLifted = !bridgeLifted;
+      e.currentTarget.setAttribute('aria-pressed', String(bridgeLifted));
+    });
+    document.getElementById('btn-roll-island').addEventListener('click', e => {
+      islandRolled = !islandRolled;
+      e.currentTarget.setAttribute('aria-pressed', String(islandRolled));
+    });
+    document.getElementById('tog-xray').addEventListener('change', e => {
+      mats.xrayWall.transparent = e.target.checked;
+      mats.xrayWall.opacity = e.target.checked ? 0.28 : 0.98;
+      mats.xrayWall.depthWrite = !e.target.checked;
+      mats.xrayWall.needsUpdate = true;
+    });
+    document.getElementById('tog-ceiling').addEventListener('change', e => {
+      ceilingGroup.visible = e.target.checked;
+    });
+    document.getElementById('tog-labels').addEventListener('change', e => {
+      showLabels = e.target.checked;
+      labelsLayer.style.display = (!activeMode.startsWith('360-') && showLabels && activeMode !== 'cab') ? 'block' : 'none';
+    });
+
+    // BOM Drawer Modal
+    const drawer = document.getElementById('specs-drawer');
+    document.getElementById('open-specs').addEventListener('click', () => drawer.showModal());
+    document.getElementById('close-specs').addEventListener('click', () => drawer.close());
+    drawer.addEventListener('click', e => { if (e.target === drawer) drawer.close(); });
+
+    // =========================================================================
+    // 13. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let puffTimer = 0, puffIdx = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (!activeMode.startsWith('360-')) {
+        // Ceiling fan gentle spin
+        fanGroup.rotation.y += dt * 1.4;
+
+        // Spin 32" Marceline Turntable when active
+        if (spinTurntable) {
+          turntableBridge.rotation.y += dt * 0.45;
+        }
+
+        // Smooth animation of Attic-Door Lift-Out Bridge + Attic Door swinging open!
+        const targetBridgeY = bridgeLifted ? 0.42 : 0;
+        atticBridgeGroup.position.y += (targetBridgeY - atticBridgeGroup.position.y) * Math.min(1, dt * 6);
+        const targetDoorRot = bridgeLifted ? -1.15 : 0;
+        atticDoorPivot.rotation.y += (targetDoorRot - atticDoorPivot.rotation.y) * Math.min(1, dt * 5);
+
+        // Smooth animation of Unlatching Banister Bridge & Rolling the 36"x80" Island Cart aside!
+        const targetBanisterY = islandRolled ? 0.55 : 0;
+        banisterBridgeGroup.position.y += (targetBanisterY - banisterBridgeGroup.position.y) * Math.min(1, dt * 6);
+        banisterBridgeGroup.visible = banisterBridgeGroup.position.y < 0.50 || !islandRolled;
+        const targetIslandX = islandRolled ? 1.15 : 0;
+        const targetIslandZ = islandRolled ? 0.85 : 0;
+        islandGroup.position.x += (targetIslandX - islandGroup.position.x) * Math.min(1, dt * 4);
+        islandGroup.position.z += (targetIslandZ - islandGroup.position.z) * Math.min(1, dt * 4);
+
+        // Advance Mainline Train (pauses safely before open attic-door bridge gap if bridgeLifted!)
+        const speedSlider = parseFloat(document.getElementById('train-speed').value);
+        let effSpeed = speedSlider * 0.55; // meters/sec
+        const uHead = ((trainDist % LOOP_LEN) + LOOP_LEN) % LOOP_LEN / LOOP_LEN;
+        const headPt = mainLoopCurve.getPointAt(uHead);
+        if (bridgeLifted && headPt.z > 3.9 && headPt.x > 5.44 && headPt.x < 6.05) {
+          effSpeed = 0; // automatic safety stop right before lifted attic bridge!
+        }
+        trainDist = (trainDist + effSpeed * dt) % LOOP_LEN;
+
+        for (const car of consist) {
+          const d = ((trainDist - car.offset) % LOOP_LEN + LOOP_LEN) % LOOP_LEN;
+          const u = d / LOOP_LEN;
+          const pos = mainLoopCurve.getPointAt(u);
+          const tan = mainLoopCurve.getTangentAt(u);
+          car.mesh.position.set(pos.x, Y_RAIL, pos.z);
+          // Model forward is +X, so yaw around Y mapping +X -> (tan.x, 0, tan.z) is atan2(-tan.z, tan.x)
+          car.mesh.rotation.y = Math.atan2(-tan.z, tan.x);
+        }
+
+        // Steam puffs
+        puffTimer += dt * (effSpeed > 0.02 ? 1 : 0.15);
+        if (puffTimer > 0.22) {
+          puffTimer = 0;
+          const p = smokePuffs[puffIdx % smokePuffs.length];
+          puffIdx++;
+          const loco = consist[0].mesh;
+          const fwd = new THREE.Vector3(0.125, 0.165, 0).applyAxisAngle(new THREE.Vector3(0,1,0), loco.rotation.y);
+          p.mesh.position.copy(loco.position).add(fwd);
+          p.mesh.scale.setScalar(0.6);
+          p.mesh.material.opacity = 0.48;
+          p.mesh.visible = true;
+          p.age = 0;
+        }
+        for (const p of smokePuffs) {
+          if (p.mesh.visible) {
+            p.age += dt;
+            p.mesh.position.y += dt * 0.24;
+            p.mesh.scale.setScalar(0.6 + p.age * 1.4);
+            p.mesh.material.opacity = Math.max(0, 0.48 * (1 - p.age / 1.6));
+            if (p.age >= 1.6) p.mesh.visible = false;
+          }
+        }
+
+        // Camera Mode Updates
+        if (activeMode === 'orbit') {
+          controls.update();
+        } else if (activeMode === 'walk') {
+          const moveSpeed = 2.1 * dt;
+          const fwdX = Math.sin(walkYaw), fwdZ = Math.cos(walkYaw);
+          const rightX = -Math.cos(walkYaw), rightZ = Math.sin(walkYaw);
+          if (keys['KeyW'] || keys['ArrowUp'] || touchMove.fwd) { walkPos.x += fwdX * moveSpeed; walkPos.z += fwdZ * moveSpeed; }
+          if (keys['KeyS'] || keys['ArrowDown'] || touchMove.back) { walkPos.x -= fwdX * moveSpeed; walkPos.z -= fwdZ * moveSpeed; }
+          if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) { walkPos.x -= rightX * moveSpeed; walkPos.z -= rightZ * moveSpeed; }
+          if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) { walkPos.x += rightX * moveSpeed; walkPos.z += rightZ * moveSpeed; }
+          walkPos.x = Math.max(0.25, Math.min(W - 0.25, walkPos.x));
+          walkPos.z = Math.max(0.25, Math.min(D - 0.25, walkPos.z));
+          camera.position.copy(walkPos);
+          const lookTarget = new THREE.Vector3(
+            walkPos.x + Math.sin(walkYaw) * Math.cos(walkPitch),
+            walkPos.y + Math.sin(walkPitch),
+            walkPos.z + Math.cos(walkYaw) * Math.cos(walkPitch)
+          );
+          camera.lookAt(lookTarget);
+        } else if (activeMode === 'cab') {
+          const uCab = ((trainDist + 0.08) % LOOP_LEN) / LOOP_LEN;
+          const uLook = ((trainDist + 0.65) % LOOP_LEN) / LOOP_LEN;
+          const pCab = mainLoopCurve.getPointAt(uCab);
+          const pLook = mainLoopCurve.getPointAt(uLook);
+          camera.position.set(pCab.x, Y_RAIL + 0.16, pCab.z);
+          camera.lookAt(pLook.x, Y_RAIL + 0.11, pLook.z);
+        }
+
+        // Update 3D HTML Labels
+        if (showLabels && activeMode !== 'cab') {
+          const halfW = window.innerWidth / 2, halfH = window.innerHeight / 2;
+          for (const def of labelDefs) {
+            const v = def.pos.clone();
+            if (def.text.includes('Marceline') || def.text.includes('Turntable')) {
+              v.add(islandGroup.position);
+            }
+            v.project(camera);
+            if (v.z > 1 || v.z < -1) {
+              def.el.style.display = 'none';
+            } else {
+              def.el.style.display = 'block';
+              def.el.style.left = `${v.x * halfW + halfW}px`;
+              def.el.style.top = `${-v.y * halfH + halfH}px`;
+            }
+          }
+        }
+
+        renderer.render(scene3D, camera);
+      } else {
+        controls.update();
+        renderer.render(scene360, camera);
+      }
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
