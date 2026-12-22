@@ -224,6 +224,14 @@
       white-space: nowrap;
       box-shadow: 0 2px 8px rgba(0,0,0,0.45);
     }
+    .tag-3d.clickable {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .tag-3d.clickable:hover {
+      background: rgba(38, 52, 76, 0.96);
+      border-color: var(--accent-strong);
+    }
     .tag-3d small {
       color: var(--accent-strong);
       font-weight: 500;
@@ -1693,7 +1701,7 @@
     const labelsLayer = document.getElementById('labels-layer');
     const labelDefs = [
       { text: 'Marceline 3-Stall Roundhouse', sub: '36″×120″ (10′) Rolling Island', pos: new THREE.Vector3(5.70, Y_SHELF + 0.42, IZ_MID), onIsland: true },
-      { text: '32″ Armstrong Turntable', sub: 'Fits 30″ Big Hauler', pos: new THREE.Vector3(TT_X, Y_SHELF + 0.22, IZ_MID), onIsland: true },
+      { text: '32″ Armstrong Turntable', sub: 'Click to Spin • Fits 30″ Big Hauler', pos: new THREE.Vector3(TT_X, Y_SHELF + 0.22, IZ_MID), onIsland: true, action: 'turntable' },
       { text: '4′ Engine Coaling & Water Lead', sub: 'Added Island Length', pos: new THREE.Vector3(3.75, Y_SHELF + 0.34, IZ_MID - 0.20), onIsland: true },
       { text: 'Relocated West Wye', sub: 'Closer to Attic-Door Wall', pos: new THREE.Vector3(0.48, Y_SHELF + 0.22, IZ_MID) },
       { text: '72.4″ Banister Bridge', sub: 'Between 2 Short Posts', pos: new THREE.Vector3(2.30, Y_SHELF + 0.22, IZ_MID) },
@@ -1702,13 +1710,15 @@
       { text: 'NW Closet Tunnel', sub: 'R600 90° Curve', pos: new THREE.Vector3(0.45, Y_SHELF + 0.32, 0.45) },
       { text: 'SW Closet Tunnel', sub: 'R600 90° Curve', pos: new THREE.Vector3(0.45, Y_SHELF + 0.32, 3.85) },
       { text: '12′ Passing Siding', sub: 'Doors D1–D3 (18″ wide)', pos: new THREE.Vector3(3.88, Y_SHELF + 0.36, 0.28) },
-      { text: '37.8″ Lift-Out Bridge', sub: 'Unfinished Attic Door', pos: new THREE.Vector3(4.96, Y_SHELF + 0.22, 4.14) },
+      { text: '37.8″ Lift-Out Bridge', sub: 'Click to Lift • Attic Door', pos: new THREE.Vector3(4.96, Y_SHELF + 0.22, 4.14), action: 'bridge' },
       { text: '2-Track Car Barn', sub: 'Doors D6–D7', pos: new THREE.Vector3(7.6, Y_SHELF + 0.36, 3.95) },
     ];
     for (const def of labelDefs) {
       const el = document.createElement('div');
-      el.className = 'tag-3d';
+      el.className = def.action ? 'tag-3d clickable' : 'tag-3d';
       el.innerHTML = `${def.text}<small>${def.sub}</small>`;
+      if (def.action === 'turntable') el.addEventListener('click', () => toggleTurntable());
+      if (def.action === 'bridge') el.addEventListener('click', () => toggleAtticBridge());
       labelsLayer.appendChild(el);
       def.el = el;
     }
@@ -1877,14 +1887,38 @@
     const urlPreset = presets[new URLSearchParams(location.search).get('view')];
     if (urlPreset) { camera.position.set(...urlPreset.pos); controls.target.set(...urlPreset.tgt); controls.update(); }
 
-    // Interactive Toggles
-    document.getElementById('btn-turntable').addEventListener('click', e => {
+    // Interactive Toggles + Direct 3D Click Raycasting on Turntable & Lift-Out Attic Bridge!
+    const btnTurntable = document.getElementById('btn-turntable');
+    const btnAtticBridge = document.getElementById('btn-attic-bridge');
+    function toggleTurntable() {
       spinTurntable = !spinTurntable;
-      e.currentTarget.setAttribute('aria-pressed', String(spinTurntable));
-    });
-    document.getElementById('btn-attic-bridge').addEventListener('click', e => {
+      btnTurntable.setAttribute('aria-pressed', String(spinTurntable));
+    }
+    function toggleAtticBridge() {
       bridgeLifted = !bridgeLifted;
-      e.currentTarget.setAttribute('aria-pressed', String(bridgeLifted));
+      btnAtticBridge.setAttribute('aria-pressed', String(bridgeLifted));
+    }
+    btnTurntable.addEventListener('click', toggleTurntable);
+    btnAtticBridge.addEventListener('click', toggleAtticBridge);
+
+    const raycaster = new THREE.Raycaster();
+    const clickNdc = new THREE.Vector2();
+    let clickDownX = 0, clickDownY = 0;
+    renderer.domElement.addEventListener('pointerdown', e => {
+      clickDownX = e.clientX; clickDownY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (e.button !== 0 || activeMode.startsWith('360-')) return;
+      if (Math.hypot(e.clientX - clickDownX, e.clientY - clickDownY) > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      clickNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      clickNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(clickNdc, camera);
+      if (raycaster.intersectObjects([turntableBridge, pitFloor, pitWall], true).length > 0) {
+        toggleTurntable();
+      } else if (raycaster.intersectObjects([atticBridgeGroup, atticDoorPivot], true).length > 0) {
+        toggleAtticBridge();
+      }
     });
     document.getElementById('btn-roll-island').addEventListener('click', e => {
       islandRolled = !islandRolled;
