@@ -177,18 +177,17 @@
       accent-color: var(--accent);
     }
 
-    /* Toast / Walk instructions */
+    /* Toast / Walk instructions — in grid flow below .top-bar so it never overlaps wrapped buttons! */
     #hud-hint {
-      position: fixed;
-      inset-block-start: 4.3rem;
-      inset-inline-start: 50%;
-      transform: translateX(-50%);
+      justify-self: center;
+      align-self: start;
+      margin-block-start: 0.25rem;
       z-index: 9;
       background: rgba(15, 22, 34, 0.86);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 0.35rem 0.9rem;
-      font-size: 0.78rem;
+      padding: 0.32rem 0.9rem;
+      font-size: 0.77rem;
       color: var(--accent-strong);
       pointer-events: none;
       text-align: center;
@@ -361,7 +360,6 @@
 <body>
   <div id="canvas-wrap"></div>
   <div id="labels-layer" aria-hidden="true"></div>
-  <div id="hud-hint">Drag to orbit • Scroll/pinch to zoom • Right-drag to pan • Switch views above</div>
 
   <div id="walk-pad" aria-label="Walking controls">
     <span></span>
@@ -401,7 +399,7 @@
       </div>
     </header>
 
-    <div></div>
+    <div id="hud-hint">Drag to orbit • Scroll/pinch to zoom • Right-drag to pan • Switch views above</div>
 
     <footer class="bottom-bar" id="controls-3d">
       <div class="control-group">
@@ -676,17 +674,27 @@
     // Floor HVAC register vent (seen in 360 photo!)
     addBox(roomGroup, 0.30, 0.005, 0.16, 4.9, 0.002, 3.35, mats.steelGirder, false, true);
 
-    // Outer Walls (North z=0, South z=D, West x=0, East x=W) up to H_SPRING
-    addBox(roomGroup, W, H_SPRING, 0.08, W/2, H_SPRING/2, -0.04, mats.plaster, false, true);
+    // Outer Walls grouped by side so Orbit mode automatically cuts away whichever foreground wall blocks your view (Dollhouse Cutaway)!
+    const northWallGroup = new THREE.Group();
+    const southWallGroup = new THREE.Group();
+    const westOuterGroup = new THREE.Group();
+    const eastOuterGroup = new THREE.Group();
+    roomGroup.add(northWallGroup, southWallGroup, westOuterGroup, eastOuterGroup);
+
+    addBox(northWallGroup, W, H_SPRING, 0.08, W/2, H_SPRING/2, -0.04, mats.plaster, false, true);
     // South wall with cutout for Unfinished Attic Door (x=4.52..5.38, y=0..1.98)
-    addBox(roomGroup, 4.52, H_SPRING, 0.08, 4.52/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
-    addBox(roomGroup, W - 5.38, H_SPRING, 0.08, 5.38 + (W - 5.38)/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
+    addBox(southWallGroup, 4.52, H_SPRING, 0.08, 4.52/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
+    addBox(southWallGroup, W - 5.38, H_SPRING, 0.08, 5.38 + (W - 5.38)/2, H_SPRING/2, D + 0.04, mats.plaster, false, true);
     // Unfinished attic dark recess & swinging white/wood attic door
-    addBox(roomGroup, 0.86, 1.92, 0.7, 4.95, 0.96, D + 0.39, new THREE.MeshStandardMaterial({ color: 0x1b1612, side: THREE.BackSide }), false, false);
+    addBox(southWallGroup, 0.86, 1.92, 0.55, 4.95, 0.96, D + 0.31, new THREE.MeshStandardMaterial({ color: 0x1b1612, side: THREE.BackSide }), false, false);
     const atticDoorPivot = new THREE.Group();
     atticDoorPivot.position.set(4.53, 0, D + 0.01);
     roomGroup.add(atticDoorPivot);
-    const atticDoorSlab = addBox(atticDoorPivot, 0.84, 1.90, 0.035, 0.42, 0.95, 0, mats.baseboard);
+    // Door frame outline stays visible even when South wall cuts away so you clearly see the Attic Doorway under the Lift-Out Bridge!
+    addBox(roomGroup, 0.04, 1.92, 0.06, 4.51, 0.96, D + 0.01, mats.baseboard);
+    addBox(roomGroup, 0.04, 1.92, 0.06, 5.39, 0.96, D + 0.01, mats.baseboard);
+    addBox(roomGroup, 0.92, 0.04, 0.06, 4.95, 1.92, D + 0.01, mats.baseboard);
+    const atticDoorSlab = addBox(atticDoorPivot, 0.84, 1.90, 0.035, 0.42, 0.95, 0, new THREE.MeshStandardMaterial({ color: 0xfdfcf9, roughness: 0.5, transparent: true, opacity: 0.55 }));
     // Doorknob at y=0.83m (32.7" — right below our 35" shelf!)
     addBox(atticDoorPivot, 0.03, 0.03, 0.08, 0.77, 0.83, -0.03, mats.steelGirder);
 
@@ -706,15 +714,12 @@
     const westWallMesh = new THREE.Mesh(new THREE.ShapeGeometry(endShape), mats.plaster);
     westWallMesh.rotation.y = -Math.PI / 2;
     westWallMesh.position.set(0, 0, 0);
-    // Wait: rotation.y = -PI/2 maps local +X -> +Z! Let's check: local (x_s, y_s, 0) rotated -90 deg around Y:
-    // x_world = -0 = 0, z_world = +x_s (0..D)! Exact!
-    roomGroup.add(westWallMesh);
+    westOuterGroup.add(westWallMesh);
 
     const eastWallMesh = new THREE.Mesh(new THREE.ShapeGeometry(endShape), mats.plaster);
     eastWallMesh.rotation.y = Math.PI / 2;
     eastWallMesh.position.set(W, 0, D);
-    // local +X rotated +90 deg around Y -> -Z, so starting at z=D goes to z=0!
-    roomGroup.add(eastWallMesh);
+    eastOuterGroup.add(eastWallMesh);
 
     // Toggleable 8-ft Barrel-Vaulted Plaster Ceiling + Spinning 5-Blade Ceiling Fan
     const ceilingGroup = new THREE.Group();
@@ -768,10 +773,10 @@
       fanGroup.add(bladeWrap);
     }
 
-    // Floral wallpaper border at H_SPRING (seen in 360 photos!)
-    addBox(roomGroup, W, 0.11, 0.01, W/2, H_SPRING - 0.06, 0.006, mats.floralBorder, false, false);
-    addBox(roomGroup, 4.52, 0.11, 0.01, 4.52/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
-    addBox(roomGroup, W - 5.38, 0.11, 0.01, 5.38 + (W - 5.38)/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
+    // Floral wallpaper border at H_SPRING (attached to respective dollhouse walls!)
+    addBox(northWallGroup, W, 0.11, 0.01, W/2, H_SPRING - 0.06, 0.006, mats.floralBorder, false, false);
+    addBox(southWallGroup, 4.52, 0.11, 0.01, 4.52/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
+    addBox(southWallGroup, W - 5.38, 0.11, 0.01, 5.38 + (W - 5.38)/2, H_SPRING - 0.06, D - 0.006, mats.floralBorder, false, false);
 
     // Tall 1900 White Wood Baseboards (8" = 0.203m tall) around main room walls
     addBox(roomGroup, 5.858, 0.203, 0.022, 0.952 + 5.858/2, 0.1015, 0.011, mats.baseboard);
@@ -1054,7 +1059,13 @@
     islandShape.lineTo(IX0, IZ_MID + IW/2);
     islandShape.closePath();
     const pitHole = new THREE.Path();
-    pitHole.absarc(TT_X, TT_Z, TT_R, 0, Math.PI * 2, true);
+    const N_PIT = 48;
+    for (let i = 0; i <= N_PIT; i++) {
+      const a = -(i / N_PIT) * Math.PI * 2; // CW hole inside CCW outer rectangle!
+      const px = TT_X + Math.cos(a) * TT_R;
+      const pz = TT_Z + Math.sin(a) * TT_R;
+      if (i === 0) pitHole.moveTo(px, pz); else pitHole.lineTo(px, pz);
+    }
     islandShape.holes.push(pitHole);
     const islandSlabGeo = new THREE.ExtrudeGeometry(islandShape, { depth: DOOR_T, bevelEnabled: false });
     const islandSlab = new THREE.Mesh(islandSlabGeo, mats.hollowDoor);
@@ -1806,6 +1817,16 @@
             p.mesh.material.opacity = Math.max(0, 0.48 * (1 - p.age / 1.6));
             if (p.age >= 1.6) p.mesh.visible = false;
           }
+        }
+
+        // Dollhouse Auto-Cutaway in Orbit Mode (keeps foreground walls from blocking your view into the room, while keeping baseboards & benchwork visible!)
+        if (activeMode === 'orbit') {
+          southWallGroup.visible = camera.position.z <= D + 0.15;
+          northWallGroup.visible = camera.position.z >= -0.15;
+          westOuterGroup.visible = camera.position.x >= -0.15;
+          eastOuterGroup.visible = camera.position.x <= W + 0.15;
+        } else {
+          southWallGroup.visible = northWallGroup.visible = westOuterGroup.visible = eastOuterGroup.visible = true;
         }
 
         // Camera Mode Updates
