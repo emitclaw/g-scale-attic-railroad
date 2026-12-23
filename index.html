@@ -245,6 +245,9 @@
       max-inline-size: 100%;
       block-size: 100dvh;
       max-block-size: 100dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
       background: var(--panel-solid);
       color: var(--text);
       border: none;
@@ -254,22 +257,30 @@
     dialog#specs-drawer::backdrop {
       background: rgba(0, 0, 0, 0.6);
       backdrop-filter: blur(3px);
-    }
-    .drawer-inner {
-      display: flex;
-      flex-direction: column;
-      block-size: 100%;
-      padding: max(1rem, env(safe-area-inset-top, 0px)) 1.15rem max(1.2rem, env(safe-area-inset-bottom, 0px));
-      overflow-y: auto;
-      gap: 1.1rem;
+      overflow: hidden;
+      overscroll-behavior: contain;
     }
     .drawer-header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 5;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding-block-end: 0.7rem;
+      padding: max(1rem, env(safe-area-inset-top, 0px)) 1.15rem 0.75rem;
+      background: var(--panel-solid);
       border-block-end: 1px solid var(--border);
+    }
+    .drawer-inner {
+      display: block;
+      padding: 1.1rem 1.15rem max(1.5rem, env(safe-area-inset-bottom, 0px));
+    }
+    .drawer-inner > * + * {
+      margin-block-start: 1.15rem;
+    }
+    .drawer-inner > h3 + .table-wrapper {
+      margin-block-start: 0.55rem;
     }
     .kpi-grid {
       display: grid;
@@ -295,7 +306,7 @@
 
     /* Responsive table per modern-web-guidance */
     .table-wrapper {
-      overflow: auto;
+      overflow-x: auto;
       max-inline-size: 100%;
       container-type: inline-size;
       border: 1px solid var(--border);
@@ -414,7 +425,7 @@
           <option value="bracket">Chair-Rail &amp; 45° Baseboard Bracket</option>
         </select>
 
-        <button type="button" class="primary" id="open-specs">Track &amp; Lumber BOM</button>
+        <button type="button" class="primary" id="open-specs" command="show-modal" commandfor="specs-drawer">Track &amp; Lumber BOM</button>
       </div>
     </header>
 
@@ -439,15 +450,16 @@
     </footer>
   </div>
 
-  <dialog id="specs-drawer" aria-labelledby="drawer-title">
-    <div class="drawer-inner">
-      <div class="drawer-header">
-        <div>
-          <h2 id="drawer-title">Master Track, PLA &amp; Benchwork Plan</h2>
-          <div style="font-size:0.8rem;color:var(--muted);">Calculated directly from your SCARM 1px=1mm room plan &amp; Bambu P1S STL library</div>
-        </div>
-        <button type="button" id="close-specs" aria-label="Close plan drawer">✕ Close</button>
+  <dialog id="specs-drawer" closedby="any" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-title">Master Track, PLA &amp; Benchwork Plan</h2>
+        <div style="font-size:0.8rem;color:var(--muted);">Calculated directly from your SCARM 1px=1mm room plan &amp; Bambu P1S STL library</div>
       </div>
+      <button type="button" id="close-specs" command="close" commandfor="specs-drawer" aria-label="Close plan drawer">✕ Close</button>
+    </div>
+
+    <div class="drawer-inner">
 
       <div class="kpi-grid">
         <div class="kpi"><div class="val">136.4 ft</div><div class="lbl">Total 3D-Printed Track (219 pcs)</div></div>
@@ -1851,7 +1863,8 @@
         camera.updateProjectionMatrix();
       }
     }, { passive: false });
-    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    const drawer = document.getElementById('specs-drawer');
+    window.addEventListener('keydown', e => { if (!drawer.open) keys[e.code] = true; });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
     walkPad.querySelectorAll('button').forEach(btn => {
@@ -1939,10 +1952,17 @@
     });
 
     // BOM Drawer Modal
-    const drawer = document.getElementById('specs-drawer');
-    document.getElementById('open-specs').addEventListener('click', () => drawer.showModal());
-    document.getElementById('close-specs').addEventListener('click', () => drawer.close());
-    drawer.addEventListener('click', e => { if (e.target === drawer) drawer.close(); });
+    document.getElementById('open-specs').addEventListener('click', () => { if (!drawer.open) drawer.showModal(); });
+    document.getElementById('close-specs').addEventListener('click', () => { if (drawer.open) drawer.close(); });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = e => {
+        const r = drawer.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      drawer.addEventListener('pointerdown', e => { pressedOutside = outside(e); });
+      drawer.addEventListener('pointerup', e => { if (pressedOutside && outside(e)) drawer.close(); });
+    }
 
     // =========================================================================
     // 13. ANIMATION LOOP
